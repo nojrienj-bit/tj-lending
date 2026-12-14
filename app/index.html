@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TJ Lending prototype</title>
+<meta name="claude:search" content="A phone-style prototype of a small lending app for women borrowers. Applicants pick a loan type (business, salary, collateral or ATM), weekly or monthly payments, and upload a selfie, ID and documents; GCash receipts are uploaded and the reference number is read from the image. Admin, borrower and house-to-house collector views with remittance and an optional in-house loan protection. Berry-coloured cards on white, like a microfinance collection app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140a10);--ink:light-dark(#22121b,#f7eaf1);--mut:light-dark(#76606c,#b9a3af);--card:light-dark(#fbf3f7,#241520);--line:light-dark(#ecd9e3,#3a2431);--pri:#b0125b;--pri2:light-dark(#7d0c40,#ff6fae);--ok:#1c8a4a;--bad:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pri2);outline-offset:2px}
+.b1{background:var(--pri);color:#fff}.b2{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.lvl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.lvl span{font-size:12px;padding:4px 8px;border-radius:12px;background:#eee;color:#777}.lvl span.on{background:#f6c343;color:#3a2a00;font-weight:600}
+.inv td:last-child{text-align:right;white-space:nowrap}.inv td{padding:8px 4px}
+.auto{background:#fffbe6}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pri);color:#fff;padding:18px 16px 14px}
+header .row{max-width:640px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:26px;font-weight:800}
+.mode{display:flex;background:#ffffff26;border-radius:12px;padding:3px}
+.mode button{background:none;color:#fff;min-height:38px;padding:0 12px}
+.mode button[aria-pressed=true]{background:#fff;color:var(--pri)}
+main{max-width:640px;margin:auto;padding:16px 16px 100px}
+.note{font-size:13px;color:var(--mut);margin:0 0 12px}
+</style>
+<header><div class="row"><div><h1 id="appName">TJ Lending</h1><div id="hdrN" style="font-size:14px;opacity:.9"></div></div>
+<div class="mode"><button id="mB" aria-pressed="false">Borrower</button><button id="mK" aria-pressed="false">Kolektor</button><button id="mA" aria-pressed="true">Admin</button></div></div></header>
+
+<style>
+.alert{background:var(--pri2);color:var(--bg);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.alert b{font-size:18px}
+.alert button{background:var(--bg);color:var(--pri2);min-height:38px}
+.cards{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;text-align:start;color:var(--ink);font-weight:400;min-height:0}
+.av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px}
+.card h3{font-size:17px}
+.bar{height:8px;background:var(--line);border-radius:8px;margin:8px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:20px;background:var(--line)}
+.tag.od{background:var(--bad);color:#fff}.tag.dt{background:var(--pri);color:#fff}.tag.pd{background:var(--ok);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stat b{display:block;font-size:28px;font-weight:800;color:var(--pri2)}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px}.sec h2{font-size:20px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+<main id="view"></main>
+
+<style>
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:640px;width:100%}
+nav button{background:none;color:var(--mut);border-radius:0;font-size:13px;min-height:58px;padding:0 2px}
+nav button[aria-current=true]{color:var(--pri2);box-shadow:inset 0 3px var(--pri2)}
+nav span{display:block;font-size:17px;font-weight:800}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sheet>div{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 28px}
+.sched{width:100%;border-collapse:collapse;font-size:15px}.sched td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.sched button{min-height:36px;padding:0 10px;font-size:14px}
+.ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.ids img{width:100%;border-radius:12px;aspect-ratio:4/3;object-fit:cover;background:var(--card)}
+.rules label{display:flex;gap:10px;font-weight:400;align-items:flex-start;margin:10px 0}.rules input{width:22px;min-height:22px;flex:none;margin-top:2px}
+.pic{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}.pic img{width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--card)}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;z-index:10}
+.warn{border:2px solid var(--bad);background:var(--card);border-radius:14px;padding:12px 14px;margin:12px 0;font-size:14px}
+label.chk{display:flex;gap:10px;font-weight:400;align-items:flex-start}.chk input{width:22px;min-height:22px;flex:none;margin-top:2px}
+.lnk{color:var(--pri2);font-weight:600}
+</style>
+<nav id="nav"><div></div></nav>
+<div class="sheet" id="sheet"><div id="sh"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const K='tjl3';
+const tdy=()=>{const d=new Date();return ymd(d)};
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addD(s,n){const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n))}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const peso=n=>'₱'+Math.round(n).toLocaleString('en-PH');
+const fdate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fil-PH',{month:'short',day:'numeric'})};
+const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+const ini=n=>n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+
+function addM(s,n){const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1+n,d))}
+const MOS=[1,2,3,4,6,12];
+function calc(amount,months,st){const pct=st.basis==='month'?st.rate*months:st.rate,total=amount*(1+pct/100),n=st.freq==='month'?months:months*4;
+  return {pct,total,n,each:Math.ceil(total/n),monthly:Math.ceil(total/months),weekly:Math.ceil(total/(months*4))}}
+const pfee=a=>{const p=D&&D.set.prot||{fee:10,per:5000};return Math.ceil((+a||0)/(p.per||5000))*(p.fee||0)};
+function mkLoan(mid,amount,months,start,st,prot){
+  const c=calc(amount,months,st),wk=st.freq!=='month';
+  const l={id:uid(),mid,amount,rate:c.pct,months,freq:st.freq,weeks:c.n,start,sched:Array.from({length:c.n},(_,i)=>({n:i+1,due:wk?addD(start,7*(i+1)):addM(start,i+1),amt:c.each,paid:false,on:null}))};
+  l.scheme=st.basis==='month'?'mo':'flat';l.ie=Math.ceil((c.total-amount)/c.n);
+  if(prot)setProt(l,true);return l;
+}
+const flatOf=t=>(t&&t.flat!=null)?t.flat:D.set.rate;
+const stOf=(sc,f,t)=>{t=t||tierOf(1);return sc==='mo'?{...D.set,basis:'month',rate:t.rate,freq:f}:{...D.set,freq:f,rate:D.set.basis==='month'?D.set.rate:flatOf(t)}};
+const TIERS0=[{max:1000,rate:5,flat:20},{max:3000,rate:5,flat:20},{max:5000,rate:4.5,flat:18},{max:7000,rate:4.5,flat:18},{max:10000,rate:4,flat:16},{max:15000,rate:4,flat:16},{max:20000,rate:4,flat:16}];
+const NT=()=>(D.set.tiers||TIERS0).length;
+const tierOf=n=>(D.set.tiers||TIERS0)[Math.max(1,Math.min(NT(),n))-1];
+const starTxt=n=>'★'.repeat(n)+'☆'.repeat(Math.max(0,NT()-n));
+const starTag=p=>{const n=stars(p).st;return `<span class="tag" style="background:#f6c343;color:#3a2a00" title="${n} star">${starTxt(n)}</span>`};
+function hloans(p){if(!p)return [];const ids=new Set(D.people.filter(x=>x===p||(p.uid&&x.uid===p.uid)||(p.phone&&x.phone===p.phone)).map(x=>x.id));return D.loans.filter(l=>ids.has(l.mid))}
+function stars(p){const t=tdy();let on=0,tot=0,bad=0,good=0;
+  hloans(p).forEach(l=>{let lo=0,lt=0;l.sched.forEach(s=>{if(s.fw)return;if(s.paid){const late=days(s.due,s.on||s.due);tot++;lt++;if(s.cash)bad++;else if(late<=0){on++;lo++}else if(late>3)bad++;if(s.io)bad+=.5}else if(s.due<t&&days(s.due,t)>3){tot++;lt++;bad++}});
+    if(l.sched.every(s=>s.paid)&&lt&&lo/lt>=.8)good++});
+  const pct=tot?on/tot:0,pt=pct>=.95?7:pct>=.9?6:pct>=.85?5:pct>=.8?4:pct>=.75?3:pct>=.7?2:1;let st=Math.min(1+good,tot?pt:1,NT());if(tot&&(pct<.6||bad>=3))st=1;return {st,pct,good,tot}}
+const meP=()=>CL.on&&CL.user?{uid:CL.user.uid}:D.people.find(x=>x.mine)||null;
+const scTxt=(sc,t)=>{t=t||tierOf(1);return sc==='mo'?`${t.rate}% kada buwan`:(D.set.basis==='month'?`${D.set.rate}% kada buwan`:`flat ${flatOf(t)}% para sa buong utang`)};
+function ieOf(l){if(l.ie!==undefined)return l.ie;const o=l.sched.filter(s=>!s.ext);return Math.max(0,Math.ceil((o.reduce((a,s)=>a+s.amt-(s.fee||0),0)-l.amount)/o.length))}
+const ioAmt=(l,s)=>ieOf(l)+(s.fee||0);
+function applyIO(l,s,on,ref){const ia=ioAmt(l,s),rest=s.amt-ia,last=l.sched[l.sched.length-1],wk=l.freq!=='month';if(rest<=0){s.paid=true;s.on=on;s.ref=ref;return}
+  s.amt=ia;s.paid=true;s.on=on;s.ref=ref;s.io=1;l.sched.push({n:l.sched.length+1,due:wk?addD(last.due,7):addM(last.due,1),amt:rest,paid:false,on:null,ext:1});l.weeks=l.sched.length}
+const canIO=(l,s)=>D.set.io&&ioAmt(l,s)>0&&ioAmt(l,s)<s.amt;
+function setProt(l,on){const s=l.sched[0];if(on&&!l.prot){const f=pfee(l.amount);s.amt+=f;s.fee=f;l.prot={fee:f,st:'active',since:tdy()}}else if(!on&&l.prot){s.amt-=s.fee||0;delete s.fee;l.prot=null}}
+function seed(){
+  const t=tdy(),m=[['Maria Santos','09171234567','Brgy. Poblacion 3, Mamburao','Sari-sari store'],['Liza Dela Cruz','09281112222','Brgy. Payompon, Mamburao','Kakanin'],['Rosa Villanueva','09193334444','Brgy. Talabaan, Mamburao','Ukay-ukay']]
+    .map(([name,phone,address,biz])=>({id:uid(),name,phone,gcash:phone,address,biz,idType:'Driver\'s license',selfie:'',idImg:'',ts:t,status:'approved',sample:1}));
+  m[0].prot=1;m.forEach((x,i)=>{x.ltype='biz';x.ldet={btype:['Sari-sari store','Karinderya / pagkain','Ukay-ukay / damit'][i]};x.freq='week'});const st={rate:20,basis:'term',freq:'week'};
+  const loans=[mkLoan(m[0].id,5000,6,addD(t,-7*6),st,true),mkLoan(m[1].id,8000,6,addD(t,-7*3),st),mkLoan(m[2].id,3000,3,addD(t,-7*10+3),st)];
+  loans[0].sched.slice(0,5).forEach(s=>{s.paid=true;s.on=s.due});
+  loans[1].sched.slice(0,2).forEach(s=>{s.paid=true;s.on=s.due});
+  loans[2].sched.slice(0,8).forEach(s=>{s.paid=true;s.on=s.due});
+  const p={id:uid(),name:'Ana Reyes',phone:'09451239876',gcash:'09451239876',address:'Brgy. San Luis, Mamburao',biz:'Karinderya',idType:'UMID',selfie:'',idImg:'',ts:t,status:'pending',req:5000,sample:1};
+  return {set:{name:'TJ Lending',rate:20,basis:'term',freq:'week',gcash:'09XXXXXXXXX',kname:'Kolektor',prot:{on:true,fee:10,per:5000}},people:[...m,p],loans,pays:[],coll:[],rems:[],claims:[],visits:[]};
+}
+let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!D)D=seed();D.pays=D.pays||[];['coll','rems','claims','visits'].forEach(k=>D[k]=D[k]||[]);D.set.prot=D.set.prot||{on:true,fee:10,per:5000};D.set.kname=D.set.kname||'Kolektor';if(D.set.atm===undefined)D.set.atm=true;if(D.set.mrate===undefined)D.set.mrate=5;if(D.set.io===undefined)D.set.io=true;if(!D.set.aname)D.set.aname='Alfredo Tesorio Jr.';if(!D.set.tiers||D.set.tiers.length<TIERS0.length)D.set.tiers=TIERS0.map(x=>({...x}));{const r=+D.set.rate||20;D.set.tiers.forEach((x,i)=>{if(x.flat==null)x.flat=Math.max(0,r-[0,0,2,4,4][i])})}D.set.basis=D.set.basis||'term';D.set.freq=D.set.freq||'week';D.set.gcash=D.set.gcash||'09XXXXXXXXX';
+const save=()=>{if(CL.on){clPush();return}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Hindi ma-save: puno ang storage')}};
+/* ===== Online database (Firebase) ===== */
+const FBCFG={apiKey:"AIzaSyC0VZytJdRMt7iwALPPETAgJ900cj-_noQ",authDomain:"tj-lending-6028c.firebaseapp.com",projectId:"tj-lending-6028c",storageBucket:"tj-lending-6028c.firebasestorage.app",messagingSenderId:"581782406160",appId:"1:581782406160:web:e5fa70746fb7d1cdbf3695"}; // Para sa APK: ilagay dito ang firebaseConfig
+const COLS=['people','loans','pays','coll','rems','claims','visits'];
+const CL={on:false,ready:false,user:null,role:'',last:{},lastSet:'',unsub:[],staff:[],pend:false,nm:''};
+function fbCfg(){if(FBCFG)return FBCFG;try{return JSON.parse(localStorage.getItem('tjl-fb')||'null')}catch(_){return null}}
+function parseCfg(t){const o={};for(const m of t.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g))o[m[1]]=m[2];return o.apiKey&&o.projectId?o:null}
+function loadJS(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+async function clStart(){const cfg=fbCfg();if(!cfg)return;
+  try{for(const f of ['app','auth','firestore'])if(!(window.firebase&&firebase[f==='app'?'initializeApp':f]))await loadJS(`firebase/firebase-${f}-compat.js`);
+    firebase.initializeApp(cfg);CL.db=firebase.firestore();CL.auth=firebase.auth();
+    if(localStorage.getItem('tjl-emu')){CL.db.useEmulator('localhost',8080);CL.auth.useEmulator('http://localhost:9099',{disableWarnings:true})}
+    else CL.db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  }catch(e){toast('Hindi ma-load ang online database. Local mode muna.');return}
+  CL.on=true;D={set:{...D.set},people:[],loans:[],pays:[],coll:[],rems:[],claims:[],visits:[]};mode='B';tab='apply';render();
+  CL.auth.onAuthStateChanged(async u=>{CL.unsub.forEach(f=>f());CL.unsub=[];CL.user=u;CL.ready=false;CL.me='';if(!u){CL.role='';CL.auth.signInAnonymously().catch(()=>toast('Walang internet o naka-off ang Anonymous login sa Firebase'));return}
+    CL.role=await clRole(u);clListen();
+    if(CL.role==='admin'){mode='A';tab='coll'}else if(CL.role==='kolektor'){mode='K';tab='route'}else{mode='B';if(!['apply','pay','my'].includes(tab))tab='apply';if(CL.role==='pending')toast('Naka-sign up ka. Hinihintay ang approval ng admin.')}
+    $('sheet').classList.remove('on');render()})}
+async function clRole(u){if(u.isAnonymous)return '';const db=CL.db;
+  try{const o=await db.doc('meta/owner').get();if(!o.exists){await db.doc('meta/owner').set({uid:u.uid,email:u.email||''});return 'admin'}if(o.data().uid===u.uid)return 'admin';
+    const st=await db.doc('staff/'+u.uid).get();if(!st.exists){await db.doc('staff/'+u.uid).set({uid:u.uid,email:u.email||'',name:CL.nm||u.email||'',role:'pending',ts:tdy()});return 'pending'}CL.me=st.data().name||'';return st.data().role||'pending'}catch(e){return 'pending'}}
+function clListen(){CL.unsub.forEach(f=>f());CL.unsub=[];CL.last={};CL.staff=[];const db=CL.db,r=CL.role,me=CL.user.uid,staff=r==='admin'||r==='kolektor';
+  COLS.forEach(c=>{D[c]=[];CL.last[c]=new Map()});
+  (r==='admin'?COLS:r==='kolektor'?COLS.filter(c=>c!=='claims'):['people','loans','pays']).forEach(c=>{const q=staff?db.collection(c):db.collection(c).where('uid','==',me);
+    CL.unsub.push(q.onSnapshot(sn=>{const a=sn.docs.map(d=>d.data());D[c]=a;CL.last[c]=new Map(a.map(x=>[x.id,JSON.stringify(x)]));clRender();if(!staff)bSoon()},e=>console.warn(c,e.code)))});
+  CL.unsub.push(db.doc('meta/settings').onSnapshot(d=>{if(d.exists){D.set={...D.set,...d.data()};CL.lastSet=JSON.stringify(d.data());clRender()}},()=>{}));
+  if(staff){CL.seen={};CL.seenReady=false;CL.unsub.push(db.collection('seen').onSnapshot(sn=>{CL.seen={};sn.docs.forEach(d=>CL.seen[d.id]=d.data());CL.seenReady=true;clRender()},()=>{}))}
+  else{beat();CL.bAfter=true}
+  if(r==='admin')CL.unsub.push(db.collection('staff').onSnapshot(sn=>{CL.staff=sn.docs.map(d=>d.data());clRender()},()=>{}));
+  CL.ready=true}
+const LN=()=>window.Capacitor?.Plugins?.LocalNotifications;
+const nid=t=>hsh(t)%2000000000+1;
+async function notifPerm(){const ln=LN();if(!ln)return 'web';try{let r=await ln.checkPermissions();if(r.display==='prompt'||r.display==='prompt-with-rationale')r=await ln.requestPermissions();return r.display}catch(_){return 'err'}}
+async function beat(){if(!CL.on||!CL.user)return;const perm=await notifPerm();try{await CL.db.doc('seen/'+CL.user.uid).set({uid:CL.user.uid,ts:tdy(),at:new Date().toISOString(),perm,app:!!LN()})}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CL.on&&CL.bAfter)beat()});
+function bSoon(){clearTimeout(bSoon.h);bSoon.h=setTimeout(bSync,1200)}
+async function bSync(){if(!CL.on||['admin','kolektor'].includes(CL.role))return;const ln=LN(),now=Date.now(),list=[];
+  let seenPaid=null;try{seenPaid=JSON.parse(localStorage.getItem('tjl-paid')||'null')}catch(_){}const first=!seenPaid;seenPaid=seenPaid||{};const fresh=[];
+  D.loans.forEach(l=>{l.sched.forEach(s=>{const k=l.id+':'+s.n;if(s.paid&&!seenPaid[k]){seenPaid[k]=1;if(!first&&!s.fw)fresh.push({l,s})}})
+    l.sched.filter(s=>!s.paid).slice(0,3).forEach(s=>REM.forEach(([o,h,msg],i)=>{const [y,m,d]=addD(s.due,o).split('-').map(Number),at=new Date(y,m-1,d,h);if(+at>now)list.push({id:nid(l.id+s.n+'r'+i),title:D.set.name,body:`${msg}: Hulog #${s.n}, ${peso(s.amt)}. Magbayad sa GCash ${D.set.gcash} at i-upload ang resibo sa app.`,schedule:{at,allowWhileIdle:true}})}))});
+  D.pays.filter(x=>x.st==='no'&&!seenPaid['no:'+x.id]).forEach(x=>{seenPaid['no:'+x.id]=1;if(!first)fresh.push({rej:x})});
+  try{localStorage.setItem('tjl-paid',JSON.stringify(seenPaid))}catch(_){}
+  fresh.forEach((f,i)=>{const body=f.rej?`Hindi natanggap ang resibo para sa Hulog #${f.rej.n}. Pakitingnan at mag-upload ulit.`:`Bayad ka na para sa Hulog #${f.s.n} (${peso(f.s.amt)}${f.s.io?', interest lang':''}). Salamat!`;toast(body);if(ln)list.push({id:nid('p'+now+i),title:D.set.name,body,schedule:{at:new Date(now+1500+i*500),allowWhileIdle:true}})});
+  if(!ln)return;try{const pd=await ln.getPending();if(pd.notifications?.length)await ln.cancel({notifications:pd.notifications.map(x=>({id:x.id}))});if(list.length)await ln.schedule({notifications:list.slice(0,60)})}catch(e){console.warn('notif',e)}}
+function clRender(){if($('sheet').classList.contains('on')||document.activeElement?.matches('input,textarea,select')||tab==='apply'){CL.pend=true;return}CL.pend=false;navR();$('view').innerHTML=V[tab]()}
+function clPush(){if(!CL.ready)return;const db=CL.db,r=CL.role,W=[];
+  (r==='admin'?COLS:r==='kolektor'?['loans','coll','rems','visits']:['people','pays']).forEach(c=>{const last=CL.last[c]||new Map(),cur=new Map();
+    (D[c]||[]).forEach(x=>{const j=JSON.stringify(x);cur.set(x.id,j);if(last.get(x.id)!==j)W.push(b=>b.set(db.collection(c).doc(x.id),JSON.parse(j)))});
+    if(r==='admin')last.forEach((j,id)=>{if(!cur.has(id))W.push(b=>b.delete(db.collection(c).doc(id)))});CL.last[c]=cur});
+  if(r==='admin'){const {pin,...st}=D.set,j=JSON.stringify(st);if(j!==CL.lastSet){W.push(b=>b.set(db.doc('meta/settings'),JSON.parse(j)));CL.lastSet=j}}
+  for(let i=0;i<W.length;i+=400){const b=db.batch();W.slice(i,i+400).forEach(f=>f(b));b.commit().catch(e=>toast('Hindi na-save online: '+(e.code||e.message)))}}
+const kName=()=>CL.on&&CL.me?CL.me:D.set.kname;
+function loginSheet(){$('sh').innerHTML=`<h2>Login ng staff</h2><p class="mut">Para sa admin at kolektor lang. Hindi kailangang mag-login ang borrower.</p>${CL.role==='pending'?'<p><span class="tag dt">Naka-sign up ka na. Hinihintay ang approval ng admin.</span></p>':''}<label for="lE">Email</label><input id="lE" type="email" autocomplete="username"><label for="lP">Password (6 pataas)</label><input id="lP" type="password" autocomplete="current-password"><label for="lN">Pangalan (kung bagong sign up)</label><input id="lN" autocomplete="name"><div class="row2" style="margin-top:12px"><button class="b1" id="lIn">Mag-login</button><button class="b2" id="lUp">Mag-sign up</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
+const AERR={'auth/invalid-credential':'Mali ang email o password','auth/wrong-password':'Mali ang password','auth/user-not-found':'Walang account na ganyan','auth/email-already-in-use':'May account na ang email na ito. Mag-login na lang.','auth/weak-password':'Dapat 6 o higit pa ang password','auth/invalid-email':'Mali ang email','auth/network-request-failed':'Walang internet'};
+function cloudBox(){if(!CL.on)return `<div class="sec"><h2>Online database</h2></div><p class="mut">Local mode: nasa phone o browser na ito lang ang data. Para iisa ang data ng admin, kolektor at borrowers, i-paste dito ang firebaseConfig mula sa Firebase.</p><label for="fbT">firebaseConfig</label><textarea id="fbT" rows="4" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea><button class="b1" id="fbS" style="margin-top:8px">Ikonekta</button>`;
+  const L=(()=>{try{return JSON.parse(localStorage.getItem(K)||'null')}catch(_){return null}})();
+  return `<div class="sec"><h2>Online database</h2><span class="tag pd">Online</span></div><p class="mut">Naka-login: <b>${esc(CL.user?.email||'borrower')}</b> · ${esc(CL.role||'borrower')}. Ang data ay nasa Firebase project na <b>${esc(fbCfg().projectId)}</b>.</p>
+  <div class="row2"><button class="b2" id="lOut">Mag-logout</button>${!FBCFG?'<button class="b2" id="fbX">Alisin ang online config</button>':''}${CL.role==='admin'&&L&&L.loans?.length?'<button class="b2" id="fbUp">I-upload ang lumang local data</button>':''}</div>
+  ${CL.role==='admin'?`<div class="sec"><h2>Staff</h2></div>${CL.staff.length?CL.staff.map(x=>`<div class="row2" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(x.name||x.email)} <span class="mut">${esc(x.email)}</span> <span class="tag ${x.role==='pending'?'dt':'pd'}">${esc(x.role)}</span></span><span class="row2">${x.role!=='kolektor'?`<button class="b2" data-srole="${esc(x.uid)}:kolektor">Gawing kolektor</button>`:''}${x.role!=='admin'?`<button class="b2" data-srole="${esc(x.uid)}:admin">Gawing admin</button>`:''}<button class="b2" data-sdel="${esc(x.uid)}">Tanggalin</button></span></div>`).join(''):'<p class="mut">Wala pang staff. Ipa-sign up ang kolektor sa app: pindutin ang Kolektor sa taas, tapos Mag-sign up. Lalabas sila dito para aprubahan.</p>'}`:''}`}
+
+
+let mode='A',tab='coll',unlocked=false;
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)}
+
+const member=id=>D.people.find(p=>p.id===id);
+const loanOf=mid=>D.loans.filter(l=>l.mid===mid).at(-1);
+function dueList(){
+  const t=tdy(),wk=addD(t,7),out=[];
+  D.loans.forEach(l=>{const m=member(l.mid);if(!m)return;l.sched.forEach(s=>{if(!s.paid&&s.due<=wk)out.push({l,s,m,od:s.due<t,today:s.due===t})})});
+  return out.sort((a,b)=>a.s.due<b.s.due?-1:1);
+}
+function hsh(t){let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h}
+function days(a,b){const p=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)}
+const REM=[[-2,8,'2 araw na lang bago ang hulog mo'],[-1,8,'Bukas na ang hulog mo'],[0,8,'Ngayon ang hulog mo'],[0,18,'Paalala ulit: ngayon ang hulog mo'],[1,8,'Lagpas na ng 1 araw ang hulog mo'],[2,8,'Lagpas na ng 2 araw ang hulog mo'],[3,8,'Ika-7 paalala: pupuntahan ka na ng kolektor kapag hindi pa bayad']];
+const hh=h=>(h>12?h-12:h)+':00 '+(h<12?'AM':'PM');
+function nlog(l,s){const t=tdy(),nh=new Date().getHours();return REM.map(([o,h,msg])=>({at:addD(s.due,o),h,tm:hh(h),msg})).filter(x=>(x.at<t||x.at===t&&x.h<=nh)&&!(s.paid&&s.on&&s.on<=x.at))}
+const remCount=(l,s)=>nlog(l,s).length;
+const seenOf=p=>p&&p.uid&&CL.seen?CL.seen[p.uid]:null;
+function lost(p){if(!CL.on||!CL.seenReady||!p||!p.uid)return false;const sn=seenOf(p);return !sn||days(sn.ts,tdy())>=(+D.set.lostDays||3)||sn.perm==='denied'}
+function escal(l,s){if(s.paid)return '';if(s.due<tdy()&&remCount(l,s)>=7)return 'call';if(lost(member(l.mid)))return 'lost';return ''}
+function nsum(l,s){const n=remCount(l,s),sn=seenOf(member(l.mid));return `${n}/7 paalala naipadala${sn?` · huling bukas ng app: ${fdate(sn.ts)}${sn.perm==='denied'?' (naka-off ang notif)':''}`:''}`}
+const LT={biz:'Negosyo',sal:'Salary loan',col:'Collateral loan',atm:'ATM loan'};
+const BTYPES=['Sari-sari store','Karinderya / pagkain','Ukay-ukay / damit','Online selling','Tindahan sa palengke','Serbisyo (parlor, laundry, atbp.)','Pagsasaka / pangingisda','Iba pa'];
+const CTYPES=['Titulo ng lupa','OR/CR ng motor o sasakyan','Alahas','Appliance o gadget','Iba pa'];
+const DST={col:[['photo','Picture pa lang'],['office','Natanggap ang original sa office'],['checked','Na-check at napicturan'],['home','Naihatid pabalik sa bahay']],atm:[['photo','Picture pa lang'],['held','Nasa amin ang ATM'],['home','Naibalik ang ATM sa borrower']]};
+const wtx=f=>f==='month'?'buwanan':'lingguhan';
+function ltInfo(p){const t=p.ltype||'biz',d=p.ldet||{};
+  const parts=t==='biz'?[d.btype,p.biz]:t==='sal'?[d.emp,d.sal?'sweldo '+peso(d.sal)+'/buwan':'',p.doc?(p.docDate?`payslip ${fdate(p.docDate)}${days(p.docDate,tdy())>45?' (luma)':''}`:'payslip: walang nabasang petsa'):'']:t==='col'?[d.ctype,d.cdesc]:[d.bank];
+  return [LT[t],...parts].filter(Boolean).map(esc).join(' · ')}
+function typeFields(t){
+  if(t==='sal')return `<label for="aEmp">Pinagtatrabahuhan</label><input id="aEmp" required placeholder="hal. DepEd, munisipyo, kumpanya"><label for="aSal">Buwanang sweldo (optional)</label><input id="aSal" type="number" inputmode="decimal"><label>Picture ng pinakabagong payslip (kunan gamit ang camera)</label><div class="pic"><img id="pD" alt=""><input type="file" accept="image/*" capture="environment" id="fD" required></div><p class="mut" id="dOcr" aria-live="polite">Dapat kita ang petsa o pay period ng payslip.</p>`;
+  if(t==='col')return `<label for="aCT">Uri ng collateral</label><select id="aCT">${CTYPES.map(x=>`<option>${x}</option>`).join('')}</select><label for="aCD">Detalye</label><input id="aCD" placeholder="hal. Honda Click 2021, plate no."><label>Picture ng dokumento o collateral</label><div class="pic"><img id="pD" alt=""><input type="file" accept="image/*" id="fD" required></div><p class="mut">Picture muna ang ipapasa dito. Ang original ay ipapasa mo nang personal sa office para ma-check, at ihahatid ito pabalik sa bahay mo.</p>`;
+  if(t==='atm')return `<label for="aBk">Bangko ng ATM</label><input id="aBk" required placeholder="hal. Landbank, BDO"><label>Picture ng harap ng ATM</label><div class="pic"><img id="pD" alt=""><input type="file" accept="image/*" id="fD" required></div><p class="mut"><b>Huwag kailanman ibigay ang PIN.</b> Hindi ito hihingin ng ${esc(D.set.name)}.</p>`;
+  return `<label for="aBT">Uri ng negosyo</label><select id="aBT">${BTYPES.map(x=>`<option>${x}</option>`).join('')}</select><label for="aB">Pangalan o detalye ng negosyo</label><input id="aB" placeholder="hal. Tindahan ni Aling Maria">`}
+function xRule(t){return t==='sal'?'Totoo at pinakabago ang payslip na ipinasa ko.':t==='col'?'Ipapasa ko nang personal ang original ng collateral sa office para ma-check. May resibo ang pagtanggap at pagbalik nito.':t==='atm'?'Ako ang may-ari ng ATM. Hindi ko ibibigay ang PIN kahit kanino. May resibo ang pagtanggap at pagbalik ng ATM.':'Gagamitin ko ang loan para sa negosyong nakasulat sa itaas.'}
+function docLine(p){const t=p.ltype;if(!DST[t])return '';const st=DST[t],i=Math.max(0,st.findIndex(x=>x[0]===p.docSt)),nx=st[i+1];
+  return `<div class="stat" style="margin:8px 0"><strong>${t==='col'?'Original ng collateral':'ATM'}</strong> · <span class="tag ${i===st.length-1?'pd':'dt'}">${st[i][1]}</span>${(p.docLog||[]).map(x=>`<div class="mut">${fdate(x.d)} · ${esc((st.find(y=>y[0]===x.s)||['',''])[1])}</div>`).join('')}${nx?`<button class="b2" data-dst="${p.id}" style="margin-top:8px">Markahan: ${nx[1]}</button>`:''}${t==='atm'?'<p class="mut" style="color:var(--bad);margin:8px 0 0">Paalala: ayon sa SEC rules, bawal sa lending company ang mag-hold ng ATM bilang collateral. Ipa-check sa abogado.</p>':''}</div>`}
+const PST={active:'aktibo',claim:'may claim, sinusuri',used:'nagamit, binura ang balanse'};
+const RTAG={new:'<span class="tag dt">Hinihintay si admin</span>',ok:'<span class="tag pd">Kumpirmado</span>',short:'<span class="tag od">May kulang</span>'};
+const CTAG={new:'<span class="tag dt">Sinusuri</span>',ok:'<span class="tag pd">Aprubado</span>',no:'<span class="tag od">Tinanggihan</span>'};
+const VWHY=['Wala sa bahay','Walang pera ngayon, babalik','Nangakong magbabayad sa ibang araw','Ayaw magbayad','Iba pa'];
+const bal=l=>l.sched.filter(s=>!s.paid).reduce((a,s)=>a+s.amt,0);
+const brgy=m=>(m.address||'').split(',')[0].trim();
+function routeItems(l,m){const t=tdy(),base=l.sched.filter(s=>!s.paid&&!D.pays.some(x=>x.lid===l.id&&x.n===s.n&&x.st==='new'));if(!base.length)return null;
+  if(base.some(s=>s.due<t&&remCount(l,s)>=7))return {why:'call',items:base.filter(s=>s.due<t)};
+  if(lost(m)){const it=base.filter(s=>s.due<=t);return {why:'lost',items:it.length?it:[base[0]]}}return null}
+function routeList(){const g=[];D.loans.forEach(l=>{const m=member(l.mid);if(!m)return;const r=routeItems(l,m);if(r)g.push({l,m,...r})});
+  return g.sort((a,b)=>brgy(a.m).localeCompare(brgy(b.m))||a.m.name.localeCompare(b.m.name))}
+function vnote(lid){const v=D.visits.filter(x=>x.lid===lid).at(-1);if(!v||days(v.ts,tdy())>7)return '';return `<div class="mut">Kolektor ${v.ts===tdy()?'ngayon':fdate(v.ts)}: <b>${esc(v.why)}</b>${v.note?' · '+esc(v.note):''}</div>`}
+function remBox(){const rs=D.rems.filter(r=>r.st==='new');if(!rs.length)return '';
+  return `<div class="sec"><h2>Remit ng kolektor</h2><span class="tag dt">${rs.length} bago</span></div><div class="cards">${rs.map(r=>{const d=r.cash-r.total;return `<div class="stat"><div class="row2" style="justify-content:space-between"><strong>${esc(r.by||'Kolektor')} · ${fdate(r.ts)}</strong><span class="mut">${r.ids.length} bayad</span></div>
+  ${r.ids.map(id=>{const c=D.coll.find(x=>x.id===id);return c?`<div class="row2 mut" style="justify-content:space-between"><span>${esc(member(c.mid)?.name)} · #${c.n}</span><span>${peso(c.amt)}</span></div>`:''}).join('')}
+  <div class="row2" style="justify-content:space-between;margin-top:6px"><span>Dapat: ${peso(r.total)} · Iniabot: <strong>${peso(r.cash)}</strong></span>${d?`<span class="tag ${d<0?'od':'pd'}">${d<0?'Kulang':'Sobra'} ${peso(Math.abs(d))}</span>`:'<span class="tag pd">Tugma</span>'}</div>${r.note?`<div class="mut">Note: ${esc(r.note)}</div>`:''}
+  <div class="row2" style="margin-top:8px"><button class="b1" data-rmok="${r.id}">Natanggap, tama</button><button class="b2" data-rmno="${r.id}">May kulang</button></div></div>`}).join('')}</div>`}
+function kSum(){const hold=D.coll.filter(c=>!c.rid||D.rems.find(r=>r.id===c.rid)?.st==='new').reduce((a,c)=>a+c.amt,0),short=D.rems.filter(r=>r.st==='short').reduce((a,r)=>a+r.total-r.cash,0);
+  return `<div class="sec"><h2>Kolektor</h2></div><div class="stats"><div class="stat"><b>${peso(hold)}</b>Cash na hindi pa kumpirmadong na-remit</div><div class="stat"><b>${peso(short)}</b>Kulang sa remit</div></div>`}
+function inv(){const t=tdy();let cap=0,col=0,capBack=0,tubo=0,fee=0,fwCap=0,nOk=0,nBad=0,nDone=0;
+  D.loans.forEach(l=>{const P=l.amount;cap+=P;let ioInt=0,base=0,paidX=0,fwX=0;
+    l.sched.forEach(s=>{const f=s.fee||0,x=s.amt-f;if(s.io){if(s.paid)ioInt+=x;return}base+=x;if(s.fw){fwX+=x;return}if(s.paid)paidX+=x});
+    l.sched.forEach(s=>{if(s.paid&&!s.fw){col+=s.amt;fee+=s.fee||0}});
+    const r=base?Math.min(1,P/base):1,cb=paidX*r;capBack+=cb;tubo+=paidX-cb+ioInt;fwCap+=fwX*r;
+    const open=l.sched.filter(s=>!s.paid&&!s.fw);if(!open.length)nDone++;else if(open.some(s=>s.due<t))nBad++;else nOk++});
+  const ids=new Set(D.loans.map(l=>l.mid));
+  return {nL:D.loans.length,nB:D.people.filter(p=>p.status==='approved'||ids.has(p.id)).length,nPend:D.people.filter(p=>p.status==='pending').length,nOk,nBad,nDone,
+    cap:Math.round(cap),col:Math.round(col),capBack:Math.round(capBack),tubo:Math.round(tubo),fee:Math.round(fee),fwCap:Math.round(fwCap),capOut:Math.max(0,Math.round(cap-capBack-fwCap))}}
+function protSum(fees,fw){const ls=D.loans.filter(l=>l.prot),cl=D.claims.slice().reverse();
+  return `<div class="sec"><h2>Loan protection (in-house)</h2></div><div class="stats"><div class="stat"><b>${ls.filter(l=>l.prot.st==='active').length}</b>Aktibong naka-enroll</div><div class="stat"><b>${peso(fees)}</b>Fees na nakolekta</div><div class="stat"><b>${peso(fw)}</b>Balanseng binura dahil sa claim</div><div class="stat"><b>${cl.filter(c=>c.st==='new').length}</b>Claim na sinusuri</div></div>`+
+  (cl.length?`<div class="cards">${cl.map(c=>{const m=member(c.mid);return `<div class="stat"><div class="row2" style="justify-content:space-between"><strong>${esc(m?.name)}</strong>${CTAG[c.st]}</div><div class="mut">Pumanaw ${fdate(c.died)} · report ni ${esc(c.who)} · ${c.doc?'may death certificate':'<b style="color:var(--bad)">walang death certificate</b>'}</div><div class="mut">Balanseng buburahin: <b>${peso(c.bal)}</b>${c.note?' · '+esc(c.note):''}</div>${c.st==='new'?`<div class="row2" style="margin-top:8px"><button class="b1" data-cok="${c.id}">Aprubahan, burahin ang balanse</button><button class="b2" data-cno="${c.id}">Tanggihan</button></div>`:''}</div>`}).join('')}</div>`:'<p class="mut">Wala pang claim. Mag-file ng claim mula sa Members kapag pumanaw ang borrower.</p>')}
+function protLine(l){const on=D.set.prot.on,p=l.prot,unpaid=l.sched.some(s=>!s.paid),can=!l.sched[0].paid&&(!p||p.st==='active');
+  if(!p&&!on)return '';
+  return `<div class="stat" style="margin:8px 0"><div class="row2" style="justify-content:space-between"><span><strong>Loan protection (in-house)</strong> · ${p?PST[p.st]+' · ₱'+p.fee+' fee':'wala'}</span>${can&&(on||p)?`<button class="b2" data-ptog="${l.id}">${p?'Tanggalin':'Idagdag'}</button>`:''}</div>${p?.st==='active'&&unpaid?`<button class="b2" data-clm="${l.id}" style="margin-top:8px">Mag-file ng claim (pumanaw ang borrower)</button>`:''}</div>`}
+function protBox(){const p=D.set.prot;if(!p.on)return '';return `<div class="stat" style="margin-top:12px"><label class="chk" style="margin:0"><input type="checkbox" id="aPr"><span><strong style="font-size:17px">Loan protection (in-house)</strong> · hindi sapilitan<br><span class="mut" id="aPrF"></span></span></label><p class="mut" style="margin:8px 0 0">${esc(D.set.name)} mismo ang nagbibigay nito, hindi insurance company at hindi taya. Kapag pumanaw ka habang may utang pa, <b>buburahin ang natitirang balanse</b> para hindi ito mapasa sa pamilya mo. Walang perang ibibigay. Pwede kang mag-apply kahit hindi ka sumali.</p></div>`}
+const ETAG={call:'<span class="tag od">7 paalala na: kolektor na</span>',lost:'<span class="tag od">Hindi na nagbubukas ng app</span>'};
+const kb=u=>Math.round(u.length*3/4/1024);
+const av=p=>p.selfie?`<img class="av" src="${p.selfie}" alt="">`:`<div class="av">${esc(ini(p.name))}</div>`;
+
+function navR(){
+  const tabs=mode==='K'?[['route','⌂','Ruta ngayon'],['rem','₱','Remit']]:mode==='A'?[['coll','₱','Singilin'],['mem','◉','Members'],['app','✎','Applicants'],['dash','▤','Summary'],['set','⚙','Settings']]:[['apply','✎','Mag-apply'],['pay','₱','Magbayad'],['my','◉','Status']];
+  const n=$('nav').firstElementChild;n.style.gridTemplateColumns=`repeat(${tabs.length},minmax(0,1fr))`;
+  n.innerHTML=tabs.map(([k,i,l])=>`<button data-t="${k}" aria-current="${tab===k}"><span>${i}</span>${l}</button>`).join('');
+  $('mA').setAttribute('aria-pressed',mode==='A');$('mB').setAttribute('aria-pressed',mode==='B');$('mK').setAttribute('aria-pressed',mode==='K');
+  $('appName').textContent=D.set.name;$('hdrN').textContent=mode==='A'?`${(CL.on&&CL.me)||D.set.aname||''} · Admin`:mode==='K'?`${kName()} · Kolektor`:'';
+}
+
+function alertBox(){
+  const d=dueList(),od=d.filter(x=>x.od).length,td=d.filter(x=>x.today).length;
+  if(!od&&!td)return '';const call=dueList().filter(x=>escal(x.l,x.s)).length;
+  return `<div class="alert"><div><b>${td} due ngayon · ${od} lagpas na · ${call} para sa kolektor</b><div style="font-size:14px">Ang app ang nagpapaalala sa borrower (7 beses). Kolektor lang kapag hindi pa rin bayad o nawala ang app.</div></div><button id="notif">Subukan ang notif</button></div>`;
+}
+
+const V={
+coll(){
+  const d=dueList();
+  const rc=D.pays.filter(x=>x.st==='new');
+  return alertBox()+remBox()+(rc.length?`<div class="sec"><h2>Bagong resibo ng GCash</h2><span class="tag dt">${rc.length} bago</span></div><div class="cards">${rc.map(r=>{const l=D.loans.find(x=>x.id===r.lid),m=member(l.mid),s=l.sched[r.n-1];return `<div class="card">${av(m)}<div><h3>${esc(m.name)}</h3><div class="mut">Hulog ${s.n} · ${r.io?`<b>Interest lang: ${peso(ioAmt(l,s))}</b> (gipit)`:peso(s.amt)} · Ref ${esc(r.ref||'—')}${r.ocr?' (nabasa sa resibo)':''} · ${r.kb} KB</div>${r.dup||refUsed(r.ref,r)?'<div><span class="tag od">Nagamit na ang ref no. na ito</span></div>':''}${r.ramt?`<div class="mut">Halaga sa resibo: <b>${peso(r.ramt)}</b> ${r.ramt<(r.io?ioAmt(l,s):s.amt)?`<span class="tag od">Kulang ng ${peso((r.io?ioAmt(l,s):s.amt)-r.ramt)}</span>`:'<span class="tag pd">Tugma</span>'}</div>`:''}<img src="${r.img}" alt="Resibo" style="width:100%;border-radius:12px;margin:8px 0;max-height:360px;object-fit:contain;background:var(--line)"><div class="row2"><button class="b1" data-rok="${r.id}">Tama, bayad na</button><button class="b2" data-rno="${r.id}">Mali / kulang</button></div></div></div>`}).join('')}</div>`:'')+`${CL.on?'':'<p class="note">Sample na data ang nakalagay para makita ang itsura. Pwede mong burahin sa Settings.</p>'}<div class="sec"><h2>Singilin ngayong linggo</h2><span class="mut">${d.length} hulog</span></div>`+
+  (d.length?`<div class="cards">${d.map(({l,s,m,od,today})=>`<div class="card">${av(m)}<div><div class="row2" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="tag ${od?'od':today?'dt':''}">${od?'Lagpas na':today?'Due ngayon':fdate(s.due)}</span></div>
+  <div class="mut">Hulog ${s.n}/${l.weeks} · ${fdate(s.due)} · ${esc(m.phone)}</div>
+  <div class="mut">${nsum(l,s)} ${ETAG[escal(l,s)]||''}</div>${vnote(l.id)}
+  <div class="row2" style="margin-top:8px;justify-content:space-between"><b style="font-size:20px">${peso(s.amt)}</b><button class="b1" data-pay="${l.id}:${s.n}">Bayad na</button></div></div></div>`).join('')}</div>`:'<p class="mut">Walang hulog na due ngayong linggo.</p>');
+},
+mem(){
+  const ms=D.people.filter(p=>p.status==='approved');
+  return `<div class="sec"><h2>Mga pinautang</h2><span class="mut">${ms.length} members</span></div><input id="q" placeholder="Hanapin ang pangalan o numero" aria-label="Hanapin"><div class="cards" id="mlist" style="margin-top:12px">${mcards(ms)}</div>`;
+},
+app(){
+  const ps=D.people.filter(p=>p.status==='pending');
+  return `<div class="sec"><h2>Mga nag-apply</h2><span class="mut">${ps.length} naghihintay</span></div>`+(ps.length?`<div class="cards">${ps.map(p=>`<div class="card">${av(p)}<div><h3>${esc(p.name)} ${starTag(p)}</h3><div class="mut">${esc(p.phone)} · ${esc(p.address)} ${mapA(p.loc)}</div><div class="mut">GCash: <b>${esc(p.gcash||'')}</b> ${esc(p.gname||'')}</div><div class="mut">Gustong hiramin: <b>${peso(p.req||0)}</b> sa ${p.months||3} buwan, ${wtx(p.freq||D.set.freq)} · ${scTxt(p.scheme,tierOf(stars(p).st))}</div><div class="mut">${ltInfo(p)}</div>
+  <div class="ids"><img ${p.selfie?`src="${p.selfie}"`:''} alt="Selfie"><img ${p.idImg?`src="${p.idImg}"`:''} alt="ID">${p.doc?`<img src="${p.doc}" alt="${p.ltype==='sal'?'Payslip':p.ltype==='atm'?'ATM':'Collateral'}">`:''}</div>
+  <div class="mut">✓ Tinanggap ang lahat ng rules · ${esc(p.idType)}</div>
+  <div class="row2" style="margin-top:8px"><button class="b1" data-ok="${p.id}">Aprubahan</button><button class="b2" data-no="${p.id}">Tanggihan</button></div></div></div>`).join('')}</div>`:'<p class="mut">Walang bagong application.</p>');
+},
+dash(){
+  let rel=0,col=0,out=0,dueSoFar=0,paidOnTime=0,fw=0,fees=0;const t=tdy();
+  D.loans.forEach(l=>{rel+=l.amount;l.sched.forEach(s=>{if(s.fw){fw+=s.amt;return}if(s.fee&&s.paid)fees+=s.fee;if(s.paid)col+=s.amt;else out+=s.amt;if(s.due<=t){dueSoFar++;if(s.paid)paidOnTime++}})});
+  const rr=dueSoFar?Math.round(paidOnTime/dueSoFar*100):100,od=dueList().filter(x=>x.od);
+  const iv=inv();
+  return `<div class="sec"><h2>Summary</h2></div><div class="stats">
+  <div class="stat"><b>${rr}%</b>Repayment rate</div><div class="stat"><b>${peso(out)}</b>Kokolektahin pa</div></div>
+  <div class="sec"><h2>Inventory ng pautang</h2></div><div class="stats">
+  <div class="stat"><b>${iv.nL}</b>Ilang pautang (lahat)</div><div class="stat"><b>${iv.nB}</b>Ilang borrower</div>
+  <div class="stat"><b>${iv.nOk}</b>Naghuhulog nang maayos</div><div class="stat"><b style="color:var(--red,#c0392b)">${iv.nBad}</b>Hindi nakakabayad (lagpas due)</div>
+  <div class="stat"><b>${iv.nDone}</b>Tapos na (bayad na lahat)</div><div class="stat"><b>${iv.nPend}</b>Pending na application</div></div>
+  <div class="sec"><h2>Pera</h2></div>
+  <table class="sched inv">
+  <tr><td>Kabuuang labas na pera (capital na pinautang)</td><td>${peso(iv.cap)}</td></tr>
+  <tr><td>Kabuuang collection (lahat ng bayad na pumasok)</td><td>${peso(iv.col)}</td></tr>
+  <tr><td class="mut">&nbsp;&nbsp;Capital na bumalik</td><td>${peso(iv.capBack)}</td></tr>
+  <tr><td class="mut">&nbsp;&nbsp;Tubo (interest)</td><td>${peso(iv.tubo)}</td></tr>
+  <tr><td class="mut">&nbsp;&nbsp;Loan protection fees</td><td>${peso(iv.fee)}</td></tr>
+  <tr><td>Collection less labas na pera</td><td style="color:${iv.col-iv.cap<0?'#c0392b':'#1e8449'}">${iv.col-iv.cap<0?'−':''}${peso(Math.abs(iv.col-iv.cap))}</td></tr>
+  <tr><td>Capital na nasa labas pa</td><td>${peso(iv.capOut)}</td></tr>
+  ${iv.fwCap?`<tr><td>Capital na binura dahil sa claim</td><td>${peso(iv.fwCap)}</td></tr>`:''}
+  <tr><td><b>Kita: tubo + loan protection</b></td><td><b>${peso(iv.tubo+iv.fee)}</b></td></tr>
+  </table>
+  <div class="stat" style="margin:12px 0 16px"><span class="mut">Nabalik na ba ang capital?</span><b style="color:${iv.capBack>=iv.cap&&iv.cap?'#1e8449':'#b9770e'}">${iv.cap?Math.round(iv.capBack/iv.cap*100):0}%</b>${iv.cap&&iv.capBack>=iv.cap?'Oo, bumalik na ang buong capital.':`Hindi pa. ${peso(iv.capOut)} pa ang nasa labas.`}</div>`+`
+  <div class="sec"><h2>Lagpas sa due</h2></div>${od.length?od.map(({m,s})=>`<div class="row2" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(m.name)}</span><span class="mut">${fdate(s.due)} · ${peso(s.amt)}</span></div>`).join(''):'<p class="mut">Wala. Maganda!</p>'}`+kSum()+protSum(fees,fw);
+},
+set(){
+  return `<div class="sec"><h2>Settings</h2></div>
+  <label for="sN">Pangalan ng app</label><input id="sN" value="${esc(D.set.name)}">
+  <label for="sAN">Pangalan ng admin</label><input id="sAN" value="${esc(D.set.aname||'')}">
+  <label for="sG">GCash number mo (dito magbabayad ang borrowers)</label><input id="sG" inputmode="tel" value="${esc(D.set.gcash)}">
+  <input id="sR" type="hidden" value="${D.set.rate}"><p class="mut">Ang flat % at % kada buwan ay nasa table ng stars sa ibaba.</p>
+  <p class="mut" id="capN">${capChk(5000,1,D.set,'biz')||capChk(5000,3,D.set,'biz')?'Paalala: sa rate na ito, lalagpas sa SEC cap (6% kada buwan) ang loan na ₱10,000 pababa na 1 hanggang 4 na buwan. Lalabas ang babala kapag nag-release ka.':'Pasok sa SEC cap ang rate na ito para sa maliliit na loan.'}</p>
+  <div class="sec"><h2>Stars ng borrower</h2></div><p class="mut">Nagsisimula sa ★ ang bagong borrower. Aakyat ng isang star tuwing matatapos ang loan na 80% pataas ang on-time na hulog. Bababa sa ★ kapag madalas late o pinupuntahan ng kolektor. Ang interest dito ay para sa "% kada buwan" na option.</p>
+  <table class="sched"><tr><td></td><td>Max na loan</td><td>Flat % (buong utang)</td><td>% kada buwan</td></tr>${D.set.tiers.map((x,i)=>`<tr><td style="color:#c99700">${starTxt(i+1)}</td><td><input id="tM${i}" type="number" inputmode="numeric" value="${x.max}" aria-label="Max ${i+1} star"></td><td><input id="tF${i}" type="number" inputmode="decimal" value="${flatOf(x)}" aria-label="Flat ${i+1} star"></td><td><input id="tR${i}" type="number" inputmode="decimal" value="${x.rate}" aria-label="Rate ${i+1} star"></td></tr>`).join('')}</table>
+  <label for="sIO">Kapag gipit: pwedeng interest lang muna</label><select id="sIO"><option value="1" ${D.set.io?'selected':''}>Oo, payagan</option><option value="0" ${D.set.io?'':'selected'}>Hindi</option></select>
+  <label for="sB">Paano binibilang ang interest (flat na option)</label><select id="sB"><option value="term" ${D.set.basis==='term'?'selected':''}>Isang beses para sa buong utang</option><option value="month" ${D.set.basis==='month'?'selected':''}>Kada buwan</option></select>
+  <label for="sF">Default na hulog (pwedeng palitan ng borrower)</label><select id="sF"><option value="week" ${D.set.freq==='week'?'selected':''}>Lingguhan</option><option value="month" ${D.set.freq==='month'?'selected':''}>Buwanan</option></select>
+  <label for="sA">ATM loan</label><select id="sA"><option value="1" ${D.set.atm?'selected':''}>I-offer</option><option value="0" ${D.set.atm?'':'selected'}>Huwag i-offer</option></select>
+  <div class="warn"><strong>Tungkol sa ATM loan:</strong> Ayon sa SEC (MC 18-2019 at MC 3-2022), bawal sa lending at financing companies ang mag-hold ng ATM card ng borrower bilang collateral. Bawal din sa terms ng bangko na ipahawak ang card at PIN sa iba. Ipa-check muna sa abogado bago gamitin.</div>
+  <label for="sLD">Ilang araw na hindi nagbubukas ng app bago puntahan ng kolektor</label><input id="sLD" type="number" inputmode="numeric" value="${+D.set.lostDays||3}">
+  <label for="sK">Pangalan ng kolektor</label><input id="sK" value="${esc(D.set.kname)}">
+  <div class="sec"><h2>Loan protection (in-house)</h2></div>
+  <label for="pOn">I-offer sa mga nag-a-apply</label><select id="pOn"><option value="1" ${D.set.prot.on?'selected':''}>Oo, optional</option><option value="0" ${D.set.prot.on?'':'selected'}>Hindi muna</option></select>
+  <div class="row2"><div style="flex:1"><label for="pF">Fee (₱)</label><input id="pF" type="number" inputmode="decimal" value="${D.set.prot.fee}"></div><div style="flex:1"><label for="pP">Kada halaga ng loan (₱)</label><input id="pP" type="number" inputmode="decimal" value="${D.set.prot.per}"></div></div>
+  <p class="mut">Isang beses lang kada loan, idadagdag sa unang hulog. Benepisyo: kapag pumanaw ang borrower, buburahin ang natitirang balanse. Walang perang ibibigay.</p>
+  <div class="warn"><strong>Paalala bago gamitin nang totoo:</strong> Ang paniningil ng fee kapalit ng benepisyo kapag may namatay ay pwedeng ituring na insurance ng Insurance Commission, kahit "in-house" o kahit hindi tawaging insurance. Hindi rin ito pwedeng i-frame na taya o parang STL. Ipa-check muna sa abogado o sa Insurance Commission ang fee at benepisyo bago i-launch.</div>
+  ${CL.on?'<input id="sPin" type="hidden" value="">':`<label for="sPin">PIN para sa Admin at Kolektor (optional, 4 na numero)</label><input id="sPin" inputmode="numeric" maxlength="6" value="${esc(D.set.pin||'')}" placeholder="Walang PIN">`}
+  <div class="row2" style="margin-top:16px"><button class="b1" id="sSave">I-save</button><button class="b2" id="sReset">${CL.on?'Burahin ang lahat ng online data':'Burahin ang lahat (pati sample)'}</button></div>
+  ${cloudBox()}<div class="sec"><h2>Backup</h2></div><p class="mut">Nasa phone na ito lang ang data hangga't wala pang online database. Kopyahin ang backup at i-save sa Messenger o Notes mo paminsan-minsan.</p><div class="row2"><button class="b2" id="bkC">Kopyahin ang backup</button></div><label for="bkT">I-restore: i-paste ang backup dito</label><textarea id="bkT" rows="3"></textarea><button class="b2" id="bkR" style="margin-top:8px">I-restore</button>
+  `;
+},
+apply(){
+  const r=D.set.rate,w=D.set.freq==='month'?'buwanan':'lingguhan';
+  return `<div class="sec"><h2>Mag-apply ng loan</h2></div><p class="mut">Para sa mga kababaihan. Pumili ng uri ng loan, kung ilang buwan, at kung lingguhan o buwanan ang hulog. Sa GCash ang release at bayad.</p>
+  <form id="fA">
+  <div class="stat" style="margin-top:8px"><span class="mut">Unahin ang ID</span>Kunan ng litrato ang ID mo. Babasahin ng app ang pangalan, kaarawan at address para hindi mo na i-type.</div>
+  <label for="aI">Uri ng ID</label><select id="aI"><option>National ID / PhilSys</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Postal ID</option><option>Barangay ID</option></select>
+  <label>Larawan ng ID (kita ang pangalan at address)</label><div class="pic"><img id="pI" alt=""><input type="file" accept="image/*" capture="environment" id="fI" required></div><p class="mut" id="iOcr" aria-live="polite"></p>
+  <label for="aN">Buong pangalan</label><input id="aN" required autocomplete="name">
+  <label for="aBd">Kaarawan</label><input id="aBd" type="date">
+  <label for="aP">Cellphone number</label><input id="aP" required type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="09XXXXXXXXX">
+  <label for="aG">GCash number (dito ipapadala ang loan)</label><input id="aG" required type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="Kapareho ng cellphone kung pareho">
+  <label for="aGN">Pangalan sa GCash</label><input id="aGN" required placeholder="Gaya ng nakalagay sa GCash">
+  <label for="aD">Address</label><input id="aD" required autocomplete="street-address" placeholder="Brgy., bayan">
+  <button type="button" class="b2" id="locB" style="width:100%;margin-top:8px">📍 I-pin ang lokasyon ng bahay ko</button><p class="mut" id="locS" aria-live="polite">Pindutin habang nasa bahay ka, para mahanap ka ng kolektor kung kailangan.</p>
+  <label for="aT">Uri ng loan</label><select id="aT">${Object.entries(LT).filter(([k])=>k!=='atm'||D.set.atm).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <div id="tF">${typeFields('biz')}</div>
+  ${(()=>{const sr=stars(meP()),tr=tierOf(sr.st);V.rate=tr.rate;V.tier=tr;V.max=tr.max;return `<div class="stat" style="margin-top:12px"><span class="mut">Ang stars mo</span><b style="color:#c99700">${starTxt(sr.st)}</b>Max na pwedeng hiramin: <strong>${peso(tr.max)}</strong> · flat ${flatOf(tr)}% o ${tr.rate}% kada buwan${sr.st<NT()?`<div class="mut" style="margin-top:6px">Tapusin nang on-time ang loan mo para mabuksan ang ${peso(tierOf(sr.st+1).max)} (${starTxt(sr.st+1)}, flat ${flatOf(tierOf(sr.st+1))}%).</div>`:''}<div class="lvl">${D.set.tiers.map((x,i)=>`<span class="${i<sr.st?'on':''}">${i<sr.st?'✓':'🔒'} ${peso(x.max)}</span>`).join('')}</div></div>`})()}
+  <label for="aR">Halagang gustong hiramin</label><select id="aR" required>${D.set.tiers.map((x,i)=>x.max<=V.max?`<option value="${x.max}" ${x.max===V.max?'selected':''}>${peso(x.max)}</option>`:`<option value="${x.max}" disabled>🔒 ${peso(x.max)} (${starTxt(i+1)})</option>`).join('')}</select>
+  <label for="aM">Ilang buwan babayaran</label><select id="aM">${MOS.map(m=>`<option value="${m}" ${m===3?'selected':''}>${m} buwan</option>`).join('')}</select>
+  <label for="aS">Uri ng interest</label><select id="aS"><option value="flat">${scTxt('flat',V.tier)}</option><option value="mo">${V.rate}% kada buwan</option></select>
+  <label for="aF">Paano ka magbabayad</label><select id="aF"><option value="week" ${D.set.freq!=='month'?'selected':''}>Lingguhan</option><option value="month" ${D.set.freq==='month'?'selected':''}>Buwanan</option></select>
+  <div id="calc" class="stat" style="margin-top:12px"></div>${protBox()}
+  <label>Selfie</label><div class="pic"><img id="pS" alt=""><input type="file" accept="image/*" capture="user" id="fS" required></div>
+  <div class="sec"><h2>Mga patakaran</h2></div><p class="mut">Basahin at i-check ang bawat isa.</p>
+  <div class="rules">${rules(r,w).map((t,i)=>`<label><input type="checkbox" required id="r${i}"><span>${t}</span></label>`).join('')}<label><input type="checkbox" required id="rX"><span id="rXt">${xRule('biz')}</span></label></div>
+  <button class="b1" style="width:100%;margin-top:12px">Ipasa ang application</button></form>`;
+},
+pay(){
+  const ms=D.people.filter(p=>p.status==='approved'&&loanOf(p.id)?.sched.some(s=>!s.paid));
+  if(!ms.length)return '<p class="mut">Walang aktibong loan.</p>';
+  const cur=member(V.who)&&ms.includes(member(V.who))?member(V.who):ms.find(p=>p.mine)||ms[0];V.who=cur.id;
+  const l=loanOf(cur.id),s=l.sched.find(x=>!x.paid),sent=D.pays.find(x=>x.lid===l.id&&x.n===s.n&&x.st==='new');
+  return `<label for="who">${CL.on?'Pangalan':'Demo lang: subukan bilang'}</label><select id="who">${ms.map(p=>`<option value="${p.id}" ${p===cur?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <div class="stat" style="margin:16px 0"><span class="mut">Hulog ${s.n} ng ${l.weeks} · due ${fdate(s.due)}</span><b>${peso(s.amt)}</b>Ipadala sa GCash: <b>${esc(D.set.gcash)}</b> (${esc(D.set.name)})</div>
+  ${sent?'<p><span class="tag dt">Naipadala na ang resibo, hinihintay ang kumpirmasyon</span></p>':`<form id="fP">${canIO(l,s)?`<div class="rules"><label><input type="radio" name="pK" value="full" checked><span>Buong hulog: <b>${peso(s.amt)}</b></span></label><label><input type="radio" name="pK" value="io"><span>Gipit: interest lang muna, <b>${peso(ioAmt(l,s))}</b>. Ang ${peso(s.amt-ioAmt(l,s))} ay idadagdag bilang bagong hulog sa dulo.</span></label></div>`:''}<label>Screenshot ng GCash receipt</label><input type="file" accept="image/*" id="fR" required><p class="mut" id="rSz"></p><img id="pR2" alt="" style="width:100%;border-radius:12px;display:none"><label for="rRef">Reference no.</label><input id="rRef" inputmode="numeric" placeholder="Kusang mababasa mula sa resibo"><p class="mut" id="rOcr" aria-live="polite"></p><button class="b1" style="width:100%;margin-top:12px">Ipadala ang resibo</button></form>`}`;
+},
+my(){
+  const mine=D.people.filter(p=>p.mine);
+  return `<div class="sec"><h2>Status ng application</h2></div>`+(mine.length?mine.map(p=>{const l=loanOf(p.id),nx=l?.sched.find(s=>!s.paid);
+  return `<div class="card" style="margin-bottom:12px">${av(p)}<div><h3>${esc(p.name)} ${starTag(p)}</h3><span class="tag ${p.status==='approved'?'pd':p.status==='rejected'?'od':''}">${p.status==='approved'?'Aprubado':p.status==='rejected'?'Hindi naaprubahan':'Sinusuri pa'}</span>
+  ${nx?`<p style="margin:8px 0 0">Susunod na hulog: <b>${peso(nx.amt)}</b> sa ${fdate(nx.due)}</p>`:''}${l?.prot?`<p class="mut" style="margin:4px 0 0">Loan protection (in-house): ${PST[l.prot.st]}</p>`:''}${l?l.sched.filter(s=>s.paid&&!s.fw).slice(-3).reverse().map(s=>`<div class="mut" style="margin-top:6px"><span class="tag pd">✓ Bayad ka na</span> Hulog #${s.n} · ${peso(s.amt)}${s.io?' (interest lang)':''} · ${fdate(s.on||s.due)}${s.ref?' · '+esc(s.ref):''}</div>`).join(''):''}${D.pays.filter(x=>l&&x.lid===l.id&&x.st==='no').slice(-1).map(x=>`<div style="margin-top:6px"><span class="tag od">Hindi natanggap ang resibo para sa Hulog #${x.n}. Mag-upload ulit.</span></div>`).join('')}</div></div>`}).join(''):'<p class="mut">Wala ka pang application sa phone na ito.</p>');
+},
+route(){
+  const r=routeList(),t=tdy(),done=D.coll.filter(c=>c.ts===t),dt=done.reduce((a,c)=>a+c.amt,0),need=r.reduce((a,x)=>a+x.items.reduce((b,s)=>b+s.amt,0),0);
+  return `<div class="sec"><h2>Ruta ngayon</h2><span class="mut">${fdate(t)} · ${esc(kName())}</span></div><div class="stats"><div class="stat"><b>${r.length}</b>Bahay na pupuntahan</div><div class="stat"><b>${peso(need)}</b>Kokolektahin</div><div class="stat"><b>${peso(dt)}</b>Nakolekta ngayon</div><div class="stat"><b>${peso(D.coll.filter(c=>!c.rid).reduce((a,c)=>a+c.amt,0))}</b>Hawak na cash (hindi pa na-remit)</div></div><p class="note">Ang app ang naniningil (7 paalala). Lalabas lang dito ang <b>lagpas na at 7 beses nang pinaalalahanan</b>, o ang <b>hindi na nagbubukas ng app</b> ng ${+D.set.lostDays||3} araw (baka in-uninstall). Nakaayos ayon sa barangay.</p>`+
+  (r.length?`<div class="cards">${r.map(({l,m,items,why})=>{const od=days(items[0].due,t),tot=items.reduce((a,s)=>a+s.amt,0);return `<div class="card">${av(m)}<div><div class="row2" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="tag od">${why==='lost'?'Nawala sa app':`Lagpas ${od} araw · 7 paalala na`}</span></div>
+  <div class="mut">${esc(m.address)} ${mapA(m.loc)} · <a class="lnk" href="tel:${esc(m.phone)}">${esc(m.phone)}</a></div>
+  <div class="mut">${items.length} hulog: ${items.map(s=>'#'+s.n).join(', ')}${l.prot?.st==='active'?' · may protection':''}</div>${D.pays.some(x=>x.lid===l.id&&x.st==='new')?'<div><span class="tag dt">May GCash resibo na hinihintay ang kumpirma. Huwag munang singilin ulit.</span></div>':''}${vnote(l.id)}
+  <div class="row2" style="margin-top:8px;justify-content:space-between"><b style="font-size:20px">${peso(tot)}</b><span class="row2"><button class="b2" data-kv="${l.id}">Hindi nakabayad</button><button class="b1" data-kc="${l.id}">Nakolekta</button></span></div></div></div>`}).join('')}</div>`:'<p class="mut">Wala nang kokolektahin ngayon. Ayos!</p>')+
+  (done.length?`<div class="sec"><h2>Nakolekta na ngayon</h2><span class="mut">${done.length}</span></div>${done.map(c=>`<div class="row2" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(member(c.mid)?.name)} · #${c.n}</span><b>${peso(c.amt)}</b></div>`).join('')}`:'');
+},
+rem(){
+  const p=D.coll.filter(c=>!c.rid),tot=p.reduce((a,c)=>a+c.amt,0),hist=D.rems.slice().reverse();
+  return `<div class="sec"><h2>I-remit kay admin</h2></div>`+(p.length?`<div class="stat">${p.map(c=>`<div class="row2" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(member(c.mid)?.name)} · #${c.n} · ${fdate(c.ts)}</span><span>${peso(c.amt)}</span></div>`).join('')}<div class="row2" style="justify-content:space-between;padding-top:8px"><span>Dapat iabot</span><strong style="font-size:22px">${peso(tot)}</strong></div></div>
+  <label for="rC">Cash na iaabot mo ngayon</label><input id="rC" type="number" inputmode="decimal" value="${tot}"><label for="rN">Note (optional)</label><input id="rN" placeholder="hal. may ₱20 na barya pa"><button class="b1" id="kRem" style="width:100%;margin-top:12px">I-remit kay admin</button>`:'<p class="mut">Walang hawak na cash na kailangang i-remit.</p>')+
+  (hist.length?`<div class="sec"><h2>Mga nakaraang remit</h2></div>${hist.map(r=>`<div class="row2" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${fdate(r.ts)} · ${r.ids.length} bayad · ${peso(r.cash)}</span>${RTAG[r.st]}</div>`).join('')}`:'');
+}
+};
+function rules(r,w){return[
+ 'Kusang loob ang pag-apply ko. Walang pumilit sa akin.',
+ 'Totoo at akin ang pangalan, numero, address, selfie at ID na ibinigay ko.',
+ `Babayaran ko ang loan nang <b class="wtxt">${w}</b> ayon sa terms na pinili ko (<b class="mtxt">3</b> buwan), kasama ang interest na <b class="stxt">${scTxt('flat',V.tier)}</b>.`,
+ ...(D.set.io?['Kapag gipit ako, pwede kong bayaran muna ang interest lang ng hulog sa GCash (may ref no.). Ang natitirang principal ay idadagdag bilang bagong hulog sa dulo.']:[]),
+ 'Sa GCash ko matatanggap ang loan at sa GCash (o cash sa kolektor) ako magbabayad, may resibo ang bawat bayad.',
+ 'Makakatanggap ako ng paalala (notification o text) bago at sa araw ng due.',
+ 'Kapag hindi ako nakabayad sa oras, kakausapin ako nang maayos. Ako lang ang sisingilin, hindi ang pamilya, kapitbahay o contacts ko.',
+ 'Pumapayag akong gamitin ang datos ko para lang sa loan na ito, ayon sa Data Privacy Act.',
+ 'Pwede kong itanong o ireklamo ang anumang singil bago at habang may loan ako.'
+]}
+function mcards(ms){return ms.map(p=>{const l=loanOf(p.id),pd=l?l.sched.filter(s=>s.paid).length:0,nx=l?.sched.find(s=>!s.paid),od=nx&&nx.due<tdy();
+  return `<button class="card" data-m="${p.id}">${av(p)}<div><div class="row2" style="justify-content:space-between"><h3>${esc(p.name)} ${starTag(p)}</h3>${p.sample?'<span class="tag">sample</span>':''}</div>
+  <div class="mut">${esc(p.phone)} · ${esc(p.address)}</div>
+  ${l?`<div class="bar"><i style="width:${pd/l.weeks*100}%"></i></div><div class="mut">${pd}/${l.weeks} hulog · ${peso(l.amount)} loan ${nx?`· <span class="tag ${od?'od':''}">${od?'Lagpas':'Next'} ${fdate(nx.due)}</span>`:'· <span class="tag pd">Tapos na</span>'}</div>`:'<div class="mut">Wala pang loan</div>'}</div></button>`}).join('')}
+
+function detail(id){
+  const p=member(id),l=loanOf(id),t=tdy();
+  $('sh').innerHTML=`<div class="row2" style="justify-content:space-between"><div class="row2">${av(p)}<div><h2>${esc(p.name)}</h2><div>${starTag(p)} <span class="mut">max ${peso(tierOf(stars(p).st).max)} · flat ${flatOf(tierOf(stars(p).st))}% o ${tierOf(stars(p).st).rate}% kada buwan</span></div><div class="mut">${esc(p.phone)} · GCash ${esc(p.gcash||'—')}</div></div></div><button class="b2" data-close>Isara</button></div>
+  <p class="mut">${esc(p.address)} ${mapA(p.loc)} · ${esc(p.idType)}${p.bday?` · Kaarawan ${fdate(p.bday)}`:''}<br>${ltInfo(p)}</p>
+  ${p.selfie||p.idImg||p.doc?`<div class="ids"><img src="${p.selfie||''}" alt="Selfie"><img src="${p.idImg||''}" alt="ID">${p.doc?`<img src="${p.doc}" alt="Dokumento">`:''}</div>`:''}${docLine(p)}
+  ${l?`<div class="sec"><h2>${peso(l.amount)} · ${+(+l.rate).toFixed(2)}% · ${l.months||Math.round(l.weeks/4)} buwan, ${l.freq==='month'?'buwanan':'lingguhan'}${l.scheme==='mo'?' · kada buwan':''}</h2></div>${l.ref?`<p class="mut">Na-release sa GCash · Ref ${esc(l.ref)}</p>`:''}${protLine(l)}<table class="sched">${l.sched.map(s=>`${(!s.paid&&s.due<=addD(t,2))?`<tr><td colspan="4" style="background:var(--card);font-size:14px">${nlog(l,s).map(x=>`<div>${fdate(x.at)} ${x.tm} · ${esc(x.msg)}</div>`).join('')||'Wala pang notif'}</td></tr>`:''}<tr><td>${s.n}</td><td>${fdate(s.due)}</td><td>${peso(s.amt)}${s.ext?'<div class="mut">inusog na principal</div>':''}${s.fee?`<div class="mut">kasama ₱${s.fee} protection</div>`:''}</td><td style="text-align:end">${s.fw?'<span class="tag">Pinatawad</span>':s.paid?`<span class="tag pd">${s.io?'Interest lang':s.cash?'Cash':'Bayad'}</span>${s.ref?`<div class="mut">Ref ${esc(s.ref)}</div>`:''}`:`<button class="${s.due<t?'b1':'b2'}" data-pay="${l.id}:${s.n}">${s.due<t?'Lagpas · Bayad':'Bayad'}</button>`}</td></tr>`).join('')}</table>`:''}
+  ${!l||l.sched.every(s=>s.paid)?`<div class="sec"><h2>Bagong loan</h2></div><label for="nA">Halaga</label><input id="nA" type="number" value="${Math.min(p.req||tierOf(stars(p).st).max,tierOf(stars(p).st).max)}"><label for="nM">Ilang buwan</label><select id="nM">${MOS.map(m=>`<option value="${m}" ${m===(p.months||3)?'selected':''}>${m} buwan</option>`).join('')}</select><label for="nF">Hulog</label><select id="nF"><option value="week" ${(p.freq||D.set.freq)!=='month'?'selected':''}>Lingguhan</option><option value="month" ${(p.freq||D.set.freq)==='month'?'selected':''}>Buwanan</option></select><label for="nSc">Interest</label><select id="nSc"><option value="flat" ${p.scheme!=='mo'?'selected':''}>${scTxt('flat',tierOf(stars(p).st))}</option><option value="mo" ${p.scheme==='mo'?'selected':''}>${scTxt('mo',tierOf(stars(p).st))}</option></select><label for="nS">Petsa ng release</label><input id="nS" type="date" value="${t}"><label for="nR">GCash reference no. ng pinadala mo</label><input id="nR" inputmode="numeric" placeholder="13-digit ref">${D.set.prot.on?`<label class="chk"><input type="checkbox" id="nP" ${p.prot?'checked':''}><span>Loan protection (in-house), idadagdag sa unang hulog · ${p.prot?'pinili ng borrower':'hindi pinili ng borrower'}</span></label>`:''}${p.ltype==='sal'&&D.loans.some(x=>x.mid===id)?`<label>Bagong payslip para sa loan na ito (kunan ng litrato)</label><div class="pic"><img id="pD2" alt=""><input type="file" accept="image/*" capture="environment" id="fD2"></div><p class="mut" id="d2Ocr" aria-live="polite">Kailangan ang pinakabagong payslip bago mag-release ulit.</p>`:''}<p class="mut" id="nC"></p><button class="b1" data-new="${id}" style="width:100%">I-release ang loan</button>`:''}`;
+  $('sheet').classList.add('on');calcNew();
+}
+function calcNew(){const a=$('nA');if(!a)return;const v=+a.value||0,mo=+$('nM').value,f=$('nF').value,c=calc(v,mo,stOf($('nSc').value,f,tierOf(stars(member($('sh').querySelector('[data-new]')?.dataset.new)).st)));$('nC').textContent=`Kabuuang babayaran ${peso(c.total)} · ${c.n} hulog na tig-${peso(c.each)} ${f==='week'?'kada linggo':'kada buwan'}${$('nP')?.checked?` · +₱${pfee(v)} protection sa unang hulog`:''}`;const p=member($('sh').querySelector('[data-new]')?.dataset.new),tr=tierOf(stars(p).st),cw=[capChk(v,mo,stOf($('nSc').value,f,tr),p?.ltype,$('nP')?.checked?pfee(v):0),v>tr.max?`Lagpas sa max ng ${starTxt(stars(p).st)} niya (${peso(tr.max)}).`:''].filter(Boolean).join(' ');let e=$('nW');if(!e){e=document.createElement('div');e.id='nW';e.className='warn';$('nC').after(e)}e.style.display=cw?'block':'none';e.textContent=cw}
+
+function render(){navR();$('view').innerHTML=V[tab]();if(tab==='apply')calcA();scrollTo(0,0)}
+function calcA(){if(!$('calc'))return;const v=+$('aR').value||0,mo=+$('aM').value,f=$('aF').value,sc=$('aS').value,c=calc(v,mo,stOf(sc,f,V.tier));document.querySelectorAll('.stxt').forEach(x=>x.textContent=scTxt(sc,V.tier));
+  document.querySelectorAll('.wtxt').forEach(x=>x.textContent=wtx(f));document.querySelectorAll('.mtxt').forEach(x=>x.textContent=mo);
+  $('calc').innerHTML=f==='week'?`<span class="mut">Lingguhang hulog</span><b>${peso(c.each)}</b>${c.n} linggo · `:`<span class="mut">Buwanang hulog</span><b>${peso(c.each)}</b>`;$('calc').innerHTML+=`${peso(v)} + ${+c.pct.toFixed(2)}% interest = <b>${peso(c.total)}</b> sa ${mo} buwan<div class="mut" style="margin-top:6px">Disclosure: Interest ${peso(c.total-v)} (≈${((c.total-v)/v*100/mo).toFixed(1)}% kada buwan)${$('aPr')?.checked?` · Protection ₱${pfee(v)}`:''} · Walang ibang singil na nakatago.</div>`;
+  if($('aPrF'))$('aPrF').textContent=`₱${pfee(v)}, isang beses, idadagdag sa unang hulog (₱${D.set.prot.fee} kada ₱${(+D.set.prot.per).toLocaleString('en-PH')})`}
+
+function capChk(amount,months,st,lt,fee){const c=calc(amount,months,st),intr=c.total-amount,mo=intr/amount*100/months,cost=intr+(fee||0);
+  if(lt==='col'||lt==='atm'||amount>10000||months>4)return '';const w=[];if(mo>6)w.push(`interest ≈${mo.toFixed(1)}% kada buwan (limit 6%)`);if(cost>amount)w.push('lagpas 100% ng utang ang kabuuang singil');
+  return w.length?'Lagpas sa SEC cap para sa loan na ₱10,000 pababa at 4 na buwan pababa: '+w.join(', ')+'.':''}
+function refUsed(ref,skip){ref=String(ref||'').replace(/\D/g,'');if(ref.length<8)return false;return D.loans.some(l=>l.sched.some(s=>String(s.ref||'').replace(/\D/g,'')===ref))||D.pays.some(x=>x!==skip&&x.st!=='no'&&String(x.ref||'').replace(/\D/g,'')===ref)}
+function findAmt(t){const m=t.match(/(?:Total\s+Amount\s+Sent|Amount|PHP|P|₱)\s*[:.]?\s*([\d,]+\.\d{2})/i);return m?+m[1].replace(/,/g,''):0}
+const rno=()=>'R'+tdy().slice(2).replace(/-/g,'')+'-'+String(D.coll.length+1).padStart(3,'0');
+function findRef(t){const a=t.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/(\d)[ \t]+(?=\d)/g,'$1');
+  const m=a.match(/Ref(?:erence)?\.?\s*(?:No\.?|#|Number)?\s*[:.]?\s*(\d{10,16})/i)||a.match(/(?<!\d)(\d{13})(?!\d)/);return m?m[1]:''}
+let ocrP=null;
+function ocrLib(){if(window.Tesseract)return Promise.resolve();return ocrP=ocrP||new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=new URL('tesseract/tesseract.min.js',location.href).href;sc.onload=ok;sc.onerror=()=>{ocrP=null;no(new Error('load'))};document.head.appendChild(sc)})}
+async function ocrText(file,prog){await ocrLib();const base=new URL('tesseract/',location.href).href;
+  if(!ocrRef.lang){const r=await fetch(base+'eng-traineddata-gz.b64.txt');if(!r.ok)throw new Error('lang');const b=atob((await r.text()).trim()),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);ocrRef.lang=u}
+  const w=await Tesseract.createWorker([{code:'eng',data:ocrRef.lang}],1,{workerPath:base+'worker.min.js',corePath:base,cacheMethod:'none',workerBlobURL:false,logger:m=>{if(m.status==='recognizing text'&&prog)prog(Math.round(m.progress*100))}});
+  const {data}=await w.recognize(file);await w.terminate();return data.text||''}
+const MOSN=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function pDate(t){t=(t||'').toUpperCase();let m=t.match(/(19|20)\d{2}[\/\-. ](\d{1,2})[\/\-. ](\d{1,2})/);if(m){const y=m[0].slice(0,4),p=m[0].slice(5).split(/[\/\-. ]/);return `${y}-${p[0].padStart(2,'0')}-${p[1].padStart(2,'0')}`}
+  m=t.match(/([A-Z]{3})[A-Z]*\.?\s+(\d{1,2}),?\s+((19|20)\d{2})/);if(m&&MOSN.includes(m[1]))return `${m[3]}-${String(MOSN.indexOf(m[1])+1).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+  m=t.match(/(\d{1,2})\s+([A-Z]{3})[A-Z]*\.?,?\s+((19|20)\d{2})/);if(m&&MOSN.includes(m[2]))return `${m[3]}-${String(MOSN.indexOf(m[2])+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  m=t.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-]((19|20)\d{2})/);if(m)return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;return ''}
+const tCase=x=>x.toLowerCase().replace(/(^|[\s\-'])([a-zñ])/g,(a,b,c)=>b+c.toUpperCase()).replace(/^./,c=>c.toUpperCase());
+const cleanN=x=>(x||'').replace(/[^A-Za-zÑñ\s\-'.,]/g,'').replace(/\s+/g,' ').trim();
+const LBL=/(last ?name|surname|apelyido|given ?names?|first ?name|mga pangalan|middle ?name|gitnang|date of birth|birth ?date|kapanganakan|address|tirahan|sex|kasarian|nationality|blood|civil|signature|expir|agency|license|republic|philippine|identification|card)/i;
+function parseId(text){const L=text.split(/\n/).map(x=>x.trim()).filter(x=>x.length>1),o={};
+  const val=(re,multi)=>{for(let i=0;i<L.length;i++){if(!re.test(L[i]))continue;const rest=L[i].replace(re,'').replace(/^[^A-Za-z0-9]*(\/[^:]*)?[:.\-]?\s*/,'').trim();
+    if(rest.replace(/[^A-Za-z0-9]/g,'').length>=3&&!LBL.test(rest))return rest;let v=[];for(let k=i+1;k<L.length&&v.length<(multi||1);k++){if(LBL.test(L[k])&&v.length)break;if(LBL.test(L[k])&&!/\d/.test(L[k]))continue;v.push(L[k])}return v.join(', ').replace(/,\s*,/g,',')}return ''};
+  const combo=L.findIndex(x=>/last\s*name.*first\s*name/i.test(x));
+  if(combo>=0&&L[combo+1]){const p=cleanN(L[combo+1]).split(',');if(p.length>=2)o.name=tCase(`${p[1].trim()} ${p.slice(2).join(' ').trim()} ${p[0].trim()}`.replace(/\s+/g,' ').trim())}
+  if(!o.name){const ln=cleanN(val(/(last ?name|surname|apelyido)/i)),gn=cleanN(val(/(given ?names?|first ?name|mga pangalan)/i)),mn=cleanN(val(/(middle ?name|gitnang apelyido)/i));
+    if(ln&&gn)o.name=tCase(`${gn} ${mn} ${ln}`.replace(/\s+/g,' ').trim())}
+  const bd=val(/(date of birth|birth ?date|kapanganakan)/i)||'';o.bday=pDate(bd)||'';
+  const ad=val(/(address|tirahan)/i,2);if(ad&&ad.replace(/[^A-Za-z]/g,'').length>=6)o.address=tCase(ad.replace(/[^A-Za-z0-9Ññ\s,.#\-]/g,'').replace(/\s+/g,' ').trim());
+  return o}
+function lastDate(text){let best='';const T=(text||'').toUpperCase();
+  for(const m of T.matchAll(/([A-Z]{3})[A-Z]*\.?\s+\d{1,2}\s*[-–TO]+\s*(\d{1,2}),?\s+((19|20)\d{2})/g))if(MOSN.includes(m[1])){const d=`${m[3]}-${String(MOSN.indexOf(m[1])+1).padStart(2,'0')}-${m[2].padStart(2,'0')}`;if(d>best)best=d}
+  T.split(/\n/).forEach(l=>{let r=l;for(let k=0;k<4;k++){const d=pDate(r);if(!d)break;if(d>best&&d<=addD(tdy(),31))best=d;const y=d.slice(0,4),i=r.indexOf(y);if(i<0)break;r=r.slice(i+4)}});return best}
+async function ocrSlip(file,out){const st=$(out);if(!st)return;st.textContent='Binabasa ang petsa ng payslip…';
+  try{const t=await ocrText(file,p=>{if($(out))$(out).textContent=`Binabasa ang payslip… ${p}%`});if(!$(out))return;const d=lastDate(t);pics.dd=d||'';
+    if(!d)st.innerHTML='<span class="warn" style="display:block">Hindi nabasa ang petsa. Siguraduhing kita ang petsa o pay period, o titingnan ito ng admin.</span>';
+    else{const age=days(d,tdy());st.innerHTML=age>45?`<span class="warn" style="display:block">Mukhang luma ang payslip (${fdate(d)}, ${age} araw na). Pinakabago ang kailangan.</span>`:`✓ Petsa ng payslip: ${fdate(d)}`}}
+  catch(e){if($(out))$(out).textContent='Hindi mabasa ang payslip sa phone na ito. Titingnan ito ng admin.'}}
+async function ocrId(file){const st=$('iOcr');if(!st)return;st.textContent='Binabasa ang ID mo…';
+  try{const t=await ocrText(file,p=>{if($('iOcr'))$('iOcr').textContent=`Binabasa ang ID… ${p}%`});if(!$('iOcr'))return;const o=parseId(t),got=[];
+    [['aN',o.name,'pangalan'],['aBd',o.bday,'kaarawan'],['aD',o.address,'address']].forEach(([id,v,lb])=>{const e=$(id);if(v&&e&&!e.value){e.value=v;e.classList.add('auto');got.push(lb)}});
+    if($('aGN')&&!$('aGN').value&&$('aN').value)$('aGN').value=$('aN').value;
+    st.textContent=got.length?`Nakuha sa ID: ${got.join(', ')}. Pakitingnan kung tama, pwedeng itama. I-type na lang ang kulang.`:'Hindi malinaw ang ID para basahin. Paki-type na lang ang pangalan at address.'}
+  catch(e){if($('iOcr'))$('iOcr').textContent='Hindi mabasa ang ID sa phone na ito. Paki-type na lang.'}}
+function pinLoc(){const st=$('locS');if(!navigator.geolocation)return st.textContent='Walang GPS sa phone na ito.';st.textContent='Hinahanap ang lokasyon mo… (buksan ang GPS/Location)';
+  navigator.geolocation.getCurrentPosition(p=>{pics.loc={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)};if($('locS'))$('locS').innerHTML=`✓ Na-pin (±${pics.loc.acc}m) · ${mapA(pics.loc)}`},
+    e=>{if($('locS'))$('locS').textContent=e.code===1?'Hindi pinayagan ang Location. Payagan sa settings ng phone, tapos pindutin ulit.':'Hindi makuha ang lokasyon. Lumabas sa bahay o buksan ang GPS, tapos subukan ulit.'},{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
+const mapU=g=>`https://www.google.com/maps?q=${g.lat},${g.lng}`;
+const mapA=g=>g&&g.lat?`<a class="lnk" href="${mapU(g)}" target="_blank" rel="noopener">📍 Tingnan sa mapa</a>`:'';
+async function ocrRef(file){const st=$('rOcr'),inp=$('rRef');if(!st||!inp)return;st.textContent='Binabasa ang reference no. sa resibo…';
+  try{const data={text:await ocrText(file,p=>{if($('rOcr'))$('rOcr').textContent=`Binabasa… ${p}%`})};const ref=findRef(data.text||''),amt=findAmt(data.text||'');if($('rRef'))$('rRef').dataset.amt=amt||'';
+    if(!$('rRef'))return;if(ref){$('rRef').value=ref;$('rRef').dataset.ocr=ref;$('rOcr').textContent='Nabasa sa resibo. Pakitingnan kung tama, pwedeng itama.'}else $('rOcr').textContent='Hindi nabasa ang reference no. Paki-type na lang.'}
+  catch(e){if($('rOcr'))$('rOcr').textContent='Hindi mabasa ang resibo sa phone na ito. Paki-type na lang ang reference no.'}}
+function shrink(file,cb,mx=520,q=.7){const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const s=Math.min(1,mx/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',q),file.size)};img.src=r.result};r.readAsDataURL(file)}
+const pics={};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(CL.on&&(b.id==='mA'&&CL.role!=='admin'||b.id==='mK'&&!['admin','kolektor'].includes(CL.role))){loginSheet();return}
+  if(b.id==='lIn'||b.id==='lUp'){const em=$('lE').value.trim(),pw=$('lP').value;if(!em||!pw)return toast('Ilagay ang email at password');CL.nm=$('lN').value.trim();b.disabled=true;
+    (b.id==='lIn'?CL.auth.signInWithEmailAndPassword(em,pw):CL.auth.createUserWithEmailAndPassword(em,pw)).catch(e=>{b.disabled=false;toast(AERR[e.code]||e.code||'May error')});return}
+  if(b.id==='lOut'){CL.auth.signOut();return}
+  if(b.id==='locB'){pinLoc();return}
+  if(b.id==='fbS'){const c=parseCfg($('fbT').value);if(!c)return toast('Hindi makita ang apiKey at projectId sa na-paste');localStorage.setItem('tjl-fb',JSON.stringify(c));location.reload();return}
+  if(b.id==='fbX'){if(!b.dataset.c2){b.dataset.c2=1;b.textContent='Pindutin ulit para bumalik sa local mode';return}localStorage.removeItem('tjl-fb');location.reload();return}
+  if(b.id==='fbUp'){const L=JSON.parse(localStorage.getItem(K)||'null');if(!L)return;const smp=new Set((L.people||[]).filter(x=>x.sample).map(x=>x.id));let n=0;
+    COLS.forEach(c=>(L[c]||[]).forEach(x=>{if(smp.has(x.id)||smp.has(x.mid))return;if(!D[c].some(y=>y.id===x.id)){D[c].push(x);n++}}));save();toast(n+' records na-upload (hindi kasama ang sample)');return}
+  if(b.dataset.srole){const [u,r]=b.dataset.srole.split(':');CL.db.doc('staff/'+u).update({role:r}).then(()=>toast('Na-update ang staff'));return}
+  if(b.dataset.sdel){if(!b.dataset.c2){b.dataset.c2=1;b.textContent='Pindutin ulit';return}CL.db.doc('staff/'+b.dataset.sdel).delete();return}
+  if(!CL.on&&(b.id==='mA'||b.id==='mK')&&D.set.pin&&!unlocked){$('sh').innerHTML=`<h2>Ilagay ang PIN</h2><input id="pinI" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><div class="row2" style="margin-top:12px"><button class="b1" data-pin="${b.id}">Buksan</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on');$('pinI').focus();return}
+  if(b.dataset.pin){if($('pinI').value!==D.set.pin)return toast('Maling PIN');unlocked=true;$('sheet').classList.remove('on');$(b.dataset.pin).click();return}
+  if(b.id==='mA'){mode='A';tab='coll';render()}
+  else if(b.id==='mB'){mode='B';tab='apply';unlocked=false;render()}
+  else if(b.id==='mK'){mode='K';tab='route';render()}
+  else if(b.dataset.kc){const l=D.loans.find(x=>x.id===b.dataset.kc),m=member(l.mid),it=(routeItems(l,m)||{items:[]}).items;
+    $('sh').innerHTML=`<h2>Cash na bayad</h2><p>${esc(m.name)} · ${esc(m.address)}</p><div class="rules">${it.map(s=>`<label><input type="checkbox" class="kci" value="${s.n}" checked>Hulog ${s.n} · ${fdate(s.due)} · <b>${peso(s.amt)}</b></label>`).join('')}</div><p class="mut">Bilangin ang pera sa harap ng borrower at sabihin ang halaga bago pindutin.</p><div class="row2" style="margin-top:14px"><button class="b1" data-kok="${l.id}">Natanggap ang cash</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
+  else if(b.dataset.kok){const l=D.loans.find(x=>x.id===b.dataset.kok),t=tdy(),ns=[...document.querySelectorAll('.kci:checked')].map(x=>+x.value);if(!ns.length)return toast('Pumili ng hulog');let tot=0;
+    const no=rno();ns.forEach(n=>{const s=l.sched[n-1];s.paid=true;s.on=t;s.cash=1;s.ref='Cash · Resibo '+no;tot+=s.amt;D.coll.push({id:uid(),lid:l.id,mid:l.mid,n,amt:s.amt,ts:t,rid:null,rno:no})});
+    save();render();const m=member(l.mid);const txt=`${D.set.name} RESIBO ${no}\n${fdate(t)} · ${m.name}\nHulog #${ns.join(', #')} · ${peso(tot)} cash\nTumanggap: ${kName()}`;
+    $('sh').innerHTML=`<h2>Resibo ${no}</h2><div class="stat" style="white-space:pre-line;margin:12px 0">${esc(txt)}</div><p class="mut">Ipakita sa borrower o i-text sa ${esc(m.phone)}. Isulat din ang numerong ito sa papel na resibo kung meron.</p><div class="row2"><button class="b1" id="cpR">Kopyahin para i-text</button><button class="b2" data-close>Tapos</button></div>`;$('cpR').dataset.t=txt;toast('Naitala: '+peso(tot)+' cash')}
+  else if(b.id==='cpR'){navigator.clipboard?.writeText(b.dataset.t).then(()=>toast('Nakopya'),()=>toast('Hindi makopya sa phone na ito'))}
+  else if(b.dataset.kv){const l=D.loans.find(x=>x.id===b.dataset.kv),m=member(l.mid);
+    $('sh').innerHTML=`<h2>Hindi nakakolekta</h2><p>${esc(m.name)}</p><label for="vW">Dahilan</label><select id="vW">${VWHY.map(w=>`<option>${w}</option>`).join('')}</select><label for="vN">Note (optional)</label><input id="vN" placeholder="hal. babalik sa Biyernes"><div class="row2" style="margin-top:14px"><button class="b1" data-kvok="${l.id}">I-save</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
+  else if(b.dataset.kvok){const l=D.loans.find(x=>x.id===b.dataset.kvok);D.visits.push({id:uid(),lid:l.id,mid:l.mid,ts:tdy(),why:$('vW').value,note:$('vN').value.trim()});save();$('sheet').classList.remove('on');toast('Naitala ang bisita');render()}
+  else if(b.id==='kRem'){const pend=D.coll.filter(c=>!c.rid);if(!pend.length)return;const tot=pend.reduce((a,c)=>a+c.amt,0),cash=+$('rC').value;if($('rC').value===''||!(cash>=0))return toast('Ilagay ang cash na iaabot');
+    const r={id:uid(),ts:tdy(),ids:pend.map(c=>c.id),total:tot,cash,note:$('rN').value.trim(),st:'new',by:kName()};pend.forEach(c=>c.rid=r.id);D.rems.push(r);save();toast('Na-remit. Hinihintay ang kumpirmasyon ng admin.');render()}
+  else if(b.dataset.rmok){const r=D.rems.find(x=>x.id===b.dataset.rmok);r.st='ok';r.on=tdy();save();toast('Kumpirmado ang remittance');render()}
+  else if(b.dataset.rmno){const r=D.rems.find(x=>x.id===b.dataset.rmno);r.st='short';r.on=tdy();save();toast('Minarkahan: may kulang. Kausapin ang kolektor.');render()}
+  else if(b.dataset.ptog){const l=D.loans.find(x=>x.id===b.dataset.ptog);setProt(l,!l.prot);save();toast(l.prot?'Naka-on ang protection':'Tinanggal ang protection');detail(l.mid);render()}
+  else if(b.dataset.clm){const l=D.loans.find(x=>x.id===b.dataset.clm),m=member(l.mid);
+    $('sh').innerHTML=`<h2>Claim sa loan protection</h2><p>${esc(m.name)} · natitirang balanse <b>${peso(bal(l))}</b></p><p class="mut">Kapag naaprubahan, buburahin ang natitirang balanse. Walang perang ibibigay.</p><label for="cD">Petsa ng pagpanaw</label><input id="cD" type="date" value="${tdy()}"><label for="cW">Sino ang nag-report (pangalan at kaano-ano)</label><input id="cW" placeholder="hal. Juan Santos, asawa"><label class="chk"><input type="checkbox" id="cDoc">Nakita ang death certificate</label><label for="cN">Note</label><input id="cN"><div class="row2" style="margin-top:14px"><button class="b1" data-clmok="${l.id}">I-file ang claim</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
+  else if(b.dataset.clmok){const l=D.loans.find(x=>x.id===b.dataset.clmok);if(!$('cW').value.trim())return toast('Ilagay kung sino ang nag-report');
+    D.claims.push({id:uid(),lid:l.id,mid:l.mid,died:$('cD').value||tdy(),who:$('cW').value.trim(),doc:$('cDoc').checked,note:$('cN').value.trim(),bal:bal(l),ts:tdy(),st:'new'});l.prot.st='claim';save();toast('Na-file ang claim. Nasa Summary para aprubahan.');detail(l.mid);render()}
+  else if(b.dataset.cok){const c=D.claims.find(x=>x.id===b.dataset.cok),l=D.loans.find(x=>x.id===c.lid);if(!c.doc&&!b.dataset.c2){b.dataset.c2=1;b.textContent='Walang death cert. Pindutin ulit para ituloy';return}
+    l.sched.forEach(s=>{if(!s.paid){s.paid=true;s.fw=1;s.on=tdy();s.ref='Pinatawad (protection)'}});c.st='ok';c.on=tdy();l.prot.st='used';save();toast('Binura ang balanse na '+peso(c.bal));render()}
+  else if(b.dataset.cno){const c=D.claims.find(x=>x.id===b.dataset.cno),l=D.loans.find(x=>x.id===c.lid);c.st='no';c.on=tdy();l.prot.st='active';save();toast('Hindi inaprubahan ang claim');render()}
+  else if(b.dataset.t){tab=b.dataset.t;render()}
+  else if(b.dataset.pay){const [lid,n]=b.dataset.pay.split(':'),l=D.loans.find(x=>x.id===lid),s=l.sched[n-1],m=member(l.mid);
+    $('sh').innerHTML=`<h2>GCash na bayad</h2><p>${esc(m.name)} · Hulog ${s.n}/${l.weeks} · <b>${peso(s.amt)}</b></p><p class="mut">Tingnan sa GCash mo kung pumasok, galing sa ${esc(m.gcash||m.phone)}.</p>${canIO(l,s)?`<label class="chk"><input type="checkbox" id="pIO"><span>Interest lang muna (${peso(ioAmt(l,s))}), usog ang ${peso(s.amt-ioAmt(l,s))}</span></label>`:''}<label for="pR">GCash reference no.</label><input id="pR" inputmode="numeric" placeholder="13-digit ref"><div class="row2" style="margin-top:14px"><button class="b1" data-conf="${lid}:${n}">Kumpirmahin ang bayad</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
+  else if(b.dataset.conf){const [lid,n]=b.dataset.conf.split(':'),l=D.loans.find(x=>x.id===lid),s=l.sched[n-1],ref=$('pR').value.trim();if(!ref)return toast('Ilagay ang GCash ref no.');if(refUsed(ref)&&!b.dataset.c2){b.dataset.c2=1;b.textContent='Nagamit na ang ref na ito! Pindutin ulit kung sigurado';return}if($('pIO')?.checked)applyIO(l,s,tdy(),ref);else{s.paid=true;s.on=tdy();s.ref=ref}save();toast('Naitala ang bayad: '+peso(s.amt));detail(l.mid);render()}
+  else if(b.dataset.m)detail(b.dataset.m);
+  else if(b.id==='bkC'){const t=JSON.stringify(D);navigator.clipboard?.writeText(t).then(()=>toast(`Nakopya ang backup (${Math.round(t.length/1024)} KB)`),()=>{$('bkT').value=t;$('bkT').select();toast('Hindi makopya: naka-select na, kopyahin nang mano-mano')})}
+  else if(b.id==='bkR'){try{const n=JSON.parse($('bkT').value);if(!n.set||!Array.isArray(n.loans))throw 0;if(!b.dataset.c2){b.dataset.c2=1;b.textContent='Papalitan ang lahat ng data. Pindutin ulit';return}D=n;['pays','coll','rems','claims','visits'].forEach(k=>D[k]=D[k]||[]);save();toast('Na-restore');render()}catch(_){toast('Mali ang backup na na-paste')}}
+  else if(b.dataset.dst){const p=member(b.dataset.dst),st=DST[p.ltype],i=Math.max(0,st.findIndex(x=>x[0]===p.docSt)),nx=st[i+1];if(!nx)return;p.docSt=nx[0];(p.docLog=p.docLog||[]).push({s:nx[0],d:tdy()});save();toast(nx[1]);detail(p.id);render()}
+  else if(b.dataset.rok){const r=D.pays.find(x=>x.id===b.dataset.rok),l=D.loans.find(x=>x.id===r.lid),s=l.sched[r.n-1];r.st='ok';if(r.io&&canIO(l,s))applyIO(l,s,r.ts,r.ref||'resibo');else{s.paid=true;s.on=r.ts;s.ref=r.ref||'resibo'}save();toast(r.io?'Kumpirmado: interest lang, nausog ang principal':'Kumpirmado ang bayad');render()}
+  else if(b.dataset.rno){D.pays.find(x=>x.id===b.dataset.rno).st='no';save();toast('Ibinalik. Aabisuhan ang borrower na mag-upload ulit.');render()}
+  else if('close' in b.dataset){$('sheet').classList.remove('on');if(CL.pend)clRender()}
+  else if(b.dataset.ok){const p=member(b.dataset.ok);p.status='approved';save();toast('Aprubado si '+p.name+'. Mag-release ng loan sa Members.');render()}
+  else if(b.dataset.no){const p=member(b.dataset.no);p.status='rejected';save();render()}
+  else if(b.dataset.new){const a=+$('nA').value;if(a<500)return toast('Ilagay ang halaga');if(!$('nR').value.trim())return toast('Ilagay ang GCash ref ng release');if($('fD2')&&!pics.d2)return toast('Kunan muna ng bagong payslip');if(pics.d2){const pm=member(b.dataset.new);pm.doc=pics.d2;pm.docDate=pics.dd||'';pm.docTs=tdy();delete pics.d2}const nl=mkLoan(b.dataset.new,a,+$('nM').value,$('nS').value||tdy(),stOf($('nSc').value,$('nF').value,tierOf(stars(member(b.dataset.new)).st)),!!$('nP')?.checked);nl.ref=$('nR').value.trim();nl.uid=member(b.dataset.new)?.uid||'';D.loans.push(nl);save();toast('Na-release ang loan');detail(b.dataset.new);render()}
+  else if(b.id==='sSave'){D.set.name=$('sN').value||'TJ Lending';D.set.gcash=$('sG').value.trim();D.set.rate=+$('sR').value||0;D.set.basis=$('sB').value;D.set.freq=$('sF').value;D.set.kname=$('sK').value.trim()||'Kolektor';D.set.atm=$('sA').value==='1';D.set.tiers=D.set.tiers.map((x,i)=>({max:+$('tM'+i).value||x.max,rate:+$('tR'+i).value||x.rate,flat:+$('tF'+i).value||flatOf(x)}));D.set.mrate=D.set.tiers[0].rate;D.set.rate=D.set.tiers[0].flat;D.set.lostDays=+$('sLD').value||3;D.set.io=$('sIO').value==='1';D.set.aname=$('sAN').value.trim();D.set.pin=$('sPin').value.replace(/\D/g,'');D.set.prot={on:$('pOn').value==='1',fee:+$('pF').value||0,per:+$('pP').value||5000};save();toast('Na-save');render()}
+  else if(b.id==='sReset'){if(b.dataset.c){D={set:D.set,people:[],loans:[],pays:[],coll:[],rems:[],claims:[],visits:[]};save();render();toast('Nabura na')}else{b.dataset.c=1;b.textContent='Pindutin ulit para burahin'}}
+  else if(b.id==='notif'){const d=dueList().filter(x=>x.od||x.today),msg=d.length+' hulog ang due o lagpas na. Hal. '+d[0].m.name+' '+peso(d[0].s.amt);
+    try{if('Notification' in window){Notification.requestPermission().then(p=>{if(p==='granted')new Notification(D.set.name,{body:msg});else toast(msg)}).catch(()=>toast(msg))}else toast(msg)}catch(_){toast(msg)}}
+});
+document.addEventListener('change',e=>{if(e.target.id==='who'){V.who=e.target.value;render()}});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){const q=e.target.value.toLowerCase();$('mlist').innerHTML=mcards(D.people.filter(p=>p.status==='approved'&&(p.name.toLowerCase().includes(q)||p.phone.includes(q))))}
+  if(e.target.id==='aP'&&$('aG')&&(!$('aG').value||$('aG').dataset.same)){$('aG').value=e.target.value;$('aG').dataset.same=1}if(e.target.id==='aG')delete e.target.dataset.same;if(e.target.id==='aN'&&$('aGN')&&(!$('aGN').value||$('aGN').dataset.same)){$('aGN').value=e.target.value;$('aGN').dataset.same=1}if(e.target.id==='aGN')delete e.target.dataset.same;
+  if(['aR','aM','aPr'].includes(e.target.id))calcA();if(['nA','nM','nP','nF','nSc'].includes(e.target.id))calcNew();if(e.target.id==='aF'||e.target.id==='aS')calcA();
+  if(e.target.id==='aT'){$('tF').innerHTML=typeFields(e.target.value);$('rXt').textContent=xRule(e.target.value);$('rX').checked=false;delete pics.d}
+});
+document.addEventListener('change',e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  if(e.target.id==='fS')shrink(f,u=>{pics.s=u;$('pS').src=u});
+  if(e.target.id==='fI'){shrink(f,u=>{pics.i=u;$('pI').src=u},900,.6);ocrId(f)}
+  if(e.target.id==='fD'){shrink(f,u=>{pics.d=u;$('pD').src=u},900,.6);if($('aT')?.value==='sal')ocrSlip(f,'dOcr')}
+  if(e.target.id==='fD2'){shrink(f,u=>{pics.d2=u;$('pD2').src=u},900,.6);ocrSlip(f,'d2Ocr')}
+  if(e.target.id==='fR'){shrink(f,(u,orig)=>{pics.r=u;const im=$('pR2');im.src=u;im.style.display='block';$('rSz').textContent=`Pinaliit: ${Math.round(orig/1024)} KB → ${kb(u)} KB`},1000,.55);ocrRef(f)}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='fP'){e.preventDefault();if(!pics.r)return toast('Ilagay ang screenshot');const l=loanOf(V.who),s=l.sched.find(x=>!x.paid);
+    D.pays.push({id:uid(),uid:l.uid||'',lid:l.id,n:s.n,img:pics.r,kb:kb(pics.r),ref:$('rRef').value.trim(),ocr:$('rRef').dataset.ocr===$('rRef').value.trim()&&!!$('rRef').value.trim(),ramt:+$('rRef').dataset.amt||0,dup:refUsed($('rRef').value),io:document.querySelector('[name=pK]:checked')?.value==='io'?1:0,ts:tdy(),st:'new'});delete pics.r;save();render();toast('Naipadala! Aabisuhan ang admin.');return}
+  if(e.target.id!=='fA')return;e.preventDefault();
+  if(!pics.s||!pics.i)return toast('Kailangan ang selfie at ID');const lt=$('aT').value;if(lt!=='biz'&&!pics.d)return toast('Kailangan ang picture ng '+(lt==='sal'?'payslip':lt==='atm'?'ATM':'collateral'));
+  const ldet=lt==='biz'?{btype:$('aBT').value}:lt==='sal'?{emp:$('aEmp').value.trim(),sal:+$('aSal').value||0}:lt==='col'?{ctype:$('aCT').value,cdesc:$('aCD').value.trim()}:{bank:$('aBk').value.trim()};
+  D.people.push({id:uid(),name:$('aN').value.trim(),phone:$('aP').value.trim(),gcash:$('aG').value.trim(),gname:$('aGN').value.trim(),address:$('aD').value.trim(),bday:$('aBd')?.value||'',loc:pics.loc||null,biz:$('aB')?.value.trim()||'',ltype:lt,ldet,doc:pics.d||'',docDate:pics.dd||'',docSt:DST[lt]?'photo':undefined,freq:$('aF').value,scheme:$('aS').value,req:+$('aR').value,months:+$('aM').value,prot:$('aPr')?.checked?1:0,idType:$('aI').value,selfie:pics.s,idImg:pics.i,ts:tdy(),status:'pending',mine:1,uid:CL.user?.uid||''});
+  save();delete pics.s;delete pics.i;delete pics.d;delete pics.loc;tab='my';render();toast('Naipasa! Hintayin ang approval.');
+});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){$('sheet').classList.remove('on');if(CL.pend)clRender()}});
+render();clStart();
+}
+</script>
+</body>
+</html>
