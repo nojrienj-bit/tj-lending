@@ -155,9 +155,9 @@ async function clStart(){const cfg=fbCfg();if(!cfg)return;
   CL.on=true;D={set:{...D.set},people:[],loans:[],pays:[],coll:[],rems:[],claims:[],visits:[]};mode='B';tab='apply';render();
   CL.auth.onAuthStateChanged(async u=>{CL.unsub.forEach(f=>f());CL.unsub=[];CL.user=u;CL.ready=false;CL.me='';if(!u){CL.role='';CL.auth.signInAnonymously().catch(()=>toast('Walang internet o naka-off ang Anonymous login sa Firebase'));return}
     CL.role=await clRole(u);clListen();
-    if(CL.role==='admin'){mode='A';tab='coll'}else if(CL.role==='kolektor'){mode='K';tab='route'}else{mode='B';if(!['apply','pay','my'].includes(tab))tab='apply';if(CL.role==='pending')toast('Naka-sign up ka. Hinihintay ang approval ng admin.')}
+    if(['admin','kolektor','pending'].includes(CL.role))localStorage.setItem('tjl-staff','1');if(CL.role==='admin'){mode='A';tab='coll'}else if(CL.role==='kolektor'){mode='K';tab='route'}else{mode='B';if(!['apply','pay','my'].includes(tab))tab='apply';if(CL.role==='pending')toast('Naka-sign up ka. Hinihintay ang approval ng admin.')}
     $('sheet').classList.remove('on');render()})}
-async function clRole(u){if(u.isAnonymous)return '';const db=CL.db;
+async function clRole(u){if(u.isAnonymous)return '';if(isBor(u))return 'borrower';const db=CL.db;
   try{const o=await db.doc('meta/owner').get();if(!o.exists){await db.doc('meta/owner').set({uid:u.uid,email:u.email||''});return 'admin'}if(o.data().uid===u.uid)return 'admin';
     const st=await db.doc('staff/'+u.uid).get();if(!st.exists){await db.doc('staff/'+u.uid).set({uid:u.uid,email:u.email||'',name:CL.nm||u.email||'',role:'pending',ts:tdy()});return 'pending'}CL.me=st.data().name||'';return st.data().role||'pending'}catch(e){return 'pending'}}
 function clListen(){CL.unsub.forEach(f=>f());CL.unsub=[];CL.last={};CL.staff=[];const db=CL.db,r=CL.role,me=CL.user.uid,staff=r==='admin'||r==='kolektor';
@@ -191,6 +191,13 @@ function clPush(){if(!CL.ready)return;const db=CL.db,r=CL.role,W=[];
   if(r==='admin'){const {pin,...st}=D.set,j=JSON.stringify(st);if(j!==CL.lastSet){W.push(b=>b.set(db.doc('meta/settings'),JSON.parse(j)));CL.lastSet=j}}
   for(let i=0;i<W.length;i+=400){const b=db.batch();W.slice(i,i+400).forEach(f=>f(b));b.commit().catch(e=>toast('Hindi na-save online: '+(e.code||e.message)))}}
 const kName=()=>CL.on&&CL.me?CL.me:D.set.kname;
+const BDOM='@borrower.tjlending.app';
+const isBor=u=>!!(u&&u.email&&u.email.endsWith(BDOM));
+const bEmail=cp=>cp.replace(/\D/g,'')+BDOM;
+const needBLogin=()=>CL.on&&mode==='B'&&!['admin','kolektor'].includes(CL.role)&&(!CL.user||CL.user.isAnonymous);
+const bAcct=()=>isBor(CL.user)?{name:CL.user.displayName||'',phone:CL.user.email.replace(BDOM,'')}:null;
+function staffUI(){const show=!CL.on||['admin','kolektor','pending'].includes(CL.role)||localStorage.getItem('tjl-staff')==='1';document.querySelector('.mode').style.display=show?'':'none'}
+let tapN=0,tapT=0;
 function loginSheet(){$('sh').innerHTML=`<h2>Login ng staff</h2><p class="mut">Para sa admin at kolektor lang. Hindi kailangang mag-login ang borrower.</p>${CL.role==='pending'?'<p><span class="tag dt">Naka-sign up ka na. Hinihintay ang approval ng admin.</span></p>':''}<label for="lE">Email</label><input id="lE" type="email" autocomplete="username"><label for="lP">Password (6 pataas)</label><input id="lP" type="password" autocomplete="current-password"><label for="lN">Pangalan (kung bagong sign up)</label><input id="lN" autocomplete="name"><div class="row2" style="margin-top:12px"><button class="b1" id="lIn">Mag-login</button><button class="b2" id="lUp">Mag-sign up</button><button class="b2" data-close>Kanselahin</button></div>`;$('sheet').classList.add('on')}
 const AERR={'auth/invalid-credential':'Mali ang email o password','auth/wrong-password':'Mali ang password','auth/user-not-found':'Walang account na ganyan','auth/email-already-in-use':'May account na ang email na ito. Mag-login na lang.','auth/weak-password':'Dapat 6 o higit pa ang password','auth/invalid-email':'Mali ang email','auth/network-request-failed':'Walang internet'};
 function cloudBox(){if(!CL.on)return `<div class="sec"><h2>Online database</h2></div><p class="mut">Local mode: nasa phone o browser na ito lang ang data. Para iisa ang data ng admin, kolektor at borrowers, i-paste dito ang firebaseConfig mula sa Firebase.</p><label for="fbT">firebaseConfig</label><textarea id="fbT" rows="4" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea><button class="b1" id="fbS" style="margin-top:8px">Ikonekta</button>`;
@@ -370,10 +377,10 @@ apply(){
   <div class="stat" style="margin-top:8px"><span class="mut">Unahin ang ID</span>Kunan ng litrato ang ID mo. Babasahin ng app ang pangalan, kaarawan at address para hindi mo na i-type.</div>
   <label for="aI">Uri ng ID</label><select id="aI"><option>National ID / PhilSys</option><option>Driver's license</option><option>UMID</option><option>Voter's ID</option><option>Postal ID</option><option>Barangay ID</option></select>
   <label>Larawan ng ID (kita ang pangalan at address)</label><div class="pic"><img id="pI" alt=""><input type="file" accept="image/*" capture="environment" id="fI" required></div><p class="mut" id="iOcr" aria-live="polite"></p>
-  <label for="aN">Buong pangalan</label><input id="aN" required autocomplete="name">
+  <label for="aN">Buong pangalan</label><input id="aN" required autocomplete="name" value="${esc(bAcct()?.name||'')}">
   <label for="aBd">Kaarawan</label><input id="aBd" type="date">
-  <label for="aP">Cellphone number</label><input id="aP" required type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="09XXXXXXXXX">
-  <label for="aG">GCash number (dito ipapadala ang loan)</label><input id="aG" required type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="Kapareho ng cellphone kung pareho">
+  <label for="aP">Cellphone number</label><input id="aP" required ${bAcct()?`value="${esc(bAcct().phone)}" readonly`:''} type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="09XXXXXXXXX">
+  <label for="aG">GCash number (dito ipapadala ang loan)</label><input id="aG" required value="${esc(bAcct()?.phone||'')}" type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="Kapareho ng cellphone kung pareho">
   <label for="aGN">Pangalan sa GCash</label><input id="aGN" required placeholder="Gaya ng nakalagay sa GCash">
   <label for="aD">Address</label><input id="aD" required autocomplete="street-address" placeholder="Brgy., bayan">
   <button type="button" class="b2" id="locB" style="width:100%;margin-top:8px">📍 I-pin ang lokasyon ng bahay ko</button><p class="mut" id="locS" aria-live="polite">Pindutin habang nasa bahay ka, para mahanap ka ng kolektor kung kailangan.</p>
@@ -393,15 +400,23 @@ apply(){
 pay(){
   const ms=D.people.filter(p=>p.status==='approved'&&loanOf(p.id)?.sched.some(s=>!s.paid));
   if(!ms.length)return '<p class="mut">Walang aktibong loan.</p>';
-  const cur=member(V.who)&&ms.includes(member(V.who))?member(V.who):ms.find(p=>p.mine)||ms[0];V.who=cur.id;
+  const cur=member(V.who)&&ms.includes(member(V.who))?member(V.who):ms.find(p=>CL.on&&CL.user?p.uid===CL.user.uid:p.mine)||ms[0];V.who=cur.id;
   const l=loanOf(cur.id),s=l.sched.find(x=>!x.paid),sent=D.pays.find(x=>x.lid===l.id&&x.n===s.n&&x.st==='new');
   return `<label for="who">${CL.on?'Pangalan':'Demo lang: subukan bilang'}</label><select id="who">${ms.map(p=>`<option value="${p.id}" ${p===cur?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
   <div class="stat" style="margin:16px 0"><span class="mut">Hulog ${s.n} ng ${l.weeks} · due ${fdate(s.due)}</span><b>${peso(s.amt)}</b>Ipadala sa GCash: <b>${esc(D.set.gcash)}</b> (${esc(D.set.name)})</div>
   ${sent?'<p><span class="tag dt">Naipadala na ang resibo, hinihintay ang kumpirmasyon</span></p>':`<form id="fP">${canIO(l,s)?`<div class="rules"><label><input type="radio" name="pK" value="full" checked><span>Buong hulog: <b>${peso(s.amt)}</b></span></label><label><input type="radio" name="pK" value="io"><span>Gipit: interest lang muna, <b>${peso(ioAmt(l,s))}</b>. Ang ${peso(s.amt-ioAmt(l,s))} ay idadagdag bilang bagong hulog sa dulo.</span></label></div>`:''}<label>Screenshot ng GCash receipt</label><input type="file" accept="image/*" id="fR" required><p class="mut" id="rSz"></p><img id="pR2" alt="" style="width:100%;border-radius:12px;display:none"><label for="rRef">Reference no.</label><input id="rRef" inputmode="numeric" placeholder="Kusang mababasa mula sa resibo"><p class="mut" id="rOcr" aria-live="polite"></p><button class="b1" style="width:100%;margin-top:12px">Ipadala ang resibo</button></form>`}`;
 },
+blogin(){const r=V.breg;return `<div class="sec"><h2>${r?'Gumawa ng account':'Mag-login'}</h2></div><p class="mut">${r?'Isang beses lang ito. Gamitin ang sarili mong cellphone number.':'Para makita ang utang mo at makapagbayad.'}</p>
+  <form id="fBL">${r?'<label for="bN">Buong pangalan</label><input id="bN" required autocomplete="name">':''}
+  <label for="bP">Cellphone number</label><input id="bP" required type="tel" autocomplete="tel-national" inputmode="tel" pattern="09[0-9]{9}" placeholder="09XXXXXXXXX">
+  <label for="bK">${r?'Gumawa ng 6-digit PIN':'PIN (6 digits)'}</label><input id="bK" required type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="${r?'new-password':'current-password'}">
+  ${r?'<label for="bK2">Ulitin ang PIN</label><input id="bK2" required type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"><p class="mut">Huwag ibigay ang PIN kahit kanino.</p>':''}
+  <button class="b1" style="width:100%;margin-top:12px">${r?'Gumawa ng account':'Mag-login'}</button></form>
+  <button class="b2" id="bSw" style="width:100%;margin-top:10px">${r?'May account na ako, mag-login':'Wala pang account? Gumawa'}</button>
+  ${r?'':'<p class="mut" style="margin-top:12px">Nakalimutan ang PIN? Tawagan si admin.</p>'}`},
 my(){
-  const mine=D.people.filter(p=>p.mine);
-  return `<div class="sec"><h2>Status ng application</h2></div>`+(mine.length?mine.map(p=>{const l=loanOf(p.id),nx=l?.sched.find(s=>!s.paid);
+  const mine=D.people.filter(p=>CL.on&&CL.user?p.uid===CL.user.uid:p.mine),ba=bAcct();
+  return (ba?`<div class="stat" style="margin-bottom:12px"><span class="mut">Naka-login bilang</span><b style="font-size:18px">${esc(ba.name)}</b>${esc(ba.phone)}<button class="b2" id="bOut" style="margin-top:8px">Mag-logout</button></div>`:'')+`<div class="sec"><h2>Status ng application</h2></div>`+(mine.length?mine.map(p=>{const l=loanOf(p.id),nx=l?.sched.find(s=>!s.paid);
   return `<div class="card" style="margin-bottom:12px">${av(p)}<div><h3>${esc(p.name)} ${starTag(p)}</h3><span class="tag ${p.status==='approved'?'pd':p.status==='rejected'?'od':''}">${p.status==='approved'?'Aprubado':p.status==='rejected'?'Hindi naaprubahan':'Sinusuri pa'}</span>
   ${nx?`<p style="margin:8px 0 0">Susunod na hulog: <b>${peso(nx.amt)}</b> sa ${fdate(nx.due)}</p>`:''}${l?.prot?`<p class="mut" style="margin:4px 0 0">Loan protection (in-house): ${PST[l.prot.st]}</p>`:''}${l?l.sched.filter(s=>s.paid&&!s.fw).slice(-3).reverse().map(s=>`<div class="mut" style="margin-top:6px"><span class="tag pd">✓ Bayad ka na</span> Hulog #${s.n} · ${peso(s.amt)}${s.io?' (interest lang)':''} · ${fdate(s.on||s.due)}${s.ref?' · '+esc(s.ref):''}</div>`).join(''):''}${D.pays.filter(x=>l&&x.lid===l.id&&x.st==='no').slice(-1).map(x=>`<div style="margin-top:6px"><span class="tag od">Hindi natanggap ang resibo para sa Hulog #${x.n}. Mag-upload ulit.</span></div>`).join('')}</div></div>`}).join(''):'<p class="mut">Wala ka pang application sa phone na ito.</p>');
 },
@@ -448,7 +463,7 @@ function detail(id){
 }
 function calcNew(){const a=$('nA');if(!a)return;const v=+a.value||0,mo=+$('nM').value,f=$('nF').value,c=calc(v,mo,stOf($('nSc').value,f,tierOf(stars(member($('sh').querySelector('[data-new]')?.dataset.new)).st)));$('nC').textContent=`Kabuuang babayaran ${peso(c.total)} · ${c.n} hulog na tig-${peso(c.each)} ${f==='week'?'kada linggo':'kada buwan'}${$('nP')?.checked?` · +₱${pfee(v)} protection sa unang hulog`:''}`;const p=member($('sh').querySelector('[data-new]')?.dataset.new),tr=tierOf(stars(p).st),cw=[capChk(v,mo,stOf($('nSc').value,f,tr),p?.ltype,$('nP')?.checked?pfee(v):0),v>tr.max?`Lagpas sa max ng ${starTxt(stars(p).st)} niya (${peso(tr.max)}).`:''].filter(Boolean).join(' ');let e=$('nW');if(!e){e=document.createElement('div');e.id='nW';e.className='warn';$('nC').after(e)}e.style.display=cw?'block':'none';e.textContent=cw}
 
-function render(){navR();$('view').innerHTML=V[tab]();if(tab==='apply')calcA();scrollTo(0,0)}
+function render(){navR();staffUI();if(needBLogin()){$('nav').firstElementChild.innerHTML='';$('view').innerHTML=V.blogin();scrollTo(0,0);return}$('view').innerHTML=V[tab]();if(tab==='apply')calcA();scrollTo(0,0)}
 function calcA(){if(!$('calc'))return;const v=+$('aR').value||0,mo=+$('aM').value,f=$('aF').value,sc=$('aS').value,c=calc(v,mo,stOf(sc,f,V.tier));document.querySelectorAll('.stxt').forEach(x=>x.textContent=scTxt(sc,V.tier));
   document.querySelectorAll('.wtxt').forEach(x=>x.textContent=wtx(f));document.querySelectorAll('.mtxt').forEach(x=>x.textContent=mo);
   $('calc').innerHTML=f==='week'?`<span class="mut">Lingguhang hulog</span><b>${peso(c.each)}</b>${c.n} linggo · `:`<span class="mut">Buwanang hulog</span><b>${peso(c.each)}</b>`;$('calc').innerHTML+=`${peso(v)} + ${+c.pct.toFixed(2)}% interest = <b>${peso(c.total)}</b> sa ${mo} buwan<div class="mut" style="margin-top:6px">Disclosure: Interest ${peso(c.total-v)} (≈${((c.total-v)/v*100/mo).toFixed(1)}% kada buwan)${$('aPr')?.checked?` · Protection ₱${pfee(v)}`:''} · Walang ibang singil na nakatago.</div>`;
@@ -517,7 +532,8 @@ document.addEventListener('click',e=>{
   if(CL.on&&(b.id==='mA'&&CL.role!=='admin'||b.id==='mK'&&!['admin','kolektor'].includes(CL.role))){loginSheet();return}
   if(b.id==='lIn'||b.id==='lUp'){const em=$('lE').value.trim(),pw=$('lP').value;if(!em||!pw)return toast('Ilagay ang email at password');CL.nm=$('lN').value.trim();b.disabled=true;
     (b.id==='lIn'?CL.auth.signInWithEmailAndPassword(em,pw):CL.auth.createUserWithEmailAndPassword(em,pw)).catch(e=>{b.disabled=false;toast(AERR[e.code]||e.code||'May error')});return}
-  if(b.id==='lOut'){CL.auth.signOut();return}
+  if(b.id==='lOut'||b.id==='bOut'){if(b.id==='lOut')localStorage.removeItem('tjl-staff');CL.auth.signOut();mode='B';tab='apply';return}
+  if(b.id==='bSw'){V.breg=!V.breg;render();return}
   if(b.id==='locB'){pinLoc();return}
   if(b.id==='fbS'){const c=parseCfg($('fbT').value);if(!c)return toast('Hindi makita ang apiKey at projectId sa na-paste');localStorage.setItem('tjl-fb',JSON.stringify(c));location.reload();return}
   if(b.id==='fbX'){if(!b.dataset.c2){b.dataset.c2=1;b.textContent='Pindutin ulit para bumalik sa local mode';return}localStorage.removeItem('tjl-fb');location.reload();return}
@@ -586,7 +602,17 @@ document.addEventListener('change',e=>{
   if(e.target.id==='fD2'){shrink(f,u=>{pics.d2=u;$('pD2').src=u},900,.6);ocrSlip(f,'d2Ocr')}
   if(e.target.id==='fR'){shrink(f,(u,orig)=>{pics.r=u;const im=$('pR2');im.src=u;im.style.display='block';$('rSz').textContent=`Pinaliit: ${Math.round(orig/1024)} KB → ${kb(u)} KB`},1000,.55);ocrRef(f)}
 });
+document.addEventListener('click',e=>{if(!e.target.closest('#appName'))return;const n=Date.now();tapN=n-tapT<1500?tapN+1:1;tapT=n;if(tapN>=5){tapN=0;if(CL.on)loginSheet();else{localStorage.setItem('tjl-staff','1');staffUI()}}});
+async function bAuth(){const r=V.breg,cp=$('bP').value.trim(),pin=$('bK').value,btn=$('fBL').querySelector('button');
+  if(!/^09\d{9}$/.test(cp))return toast('Ilagay ang 11-digit na cellphone number');if(!/^\d{6}$/.test(pin))return toast('6 na numero ang PIN');
+  if(r&&pin!==$('bK2').value)return toast('Hindi magkapareho ang PIN');const em=bEmail(cp),nm=r?$('bN').value.trim():'';if(r&&!nm)return toast('Ilagay ang pangalan');
+  btn.disabled=true;try{
+    if(r){const u=CL.auth.currentUser;let nu;if(u&&u.isAnonymous){nu=(await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(em,pin))).user}else nu=(await CL.auth.createUserWithEmailAndPassword(em,pin)).user;
+      await nu.updateProfile({displayName:nm});CL.user=CL.auth.currentUser;CL.role='borrower';V.breg=false;mode='B';tab='apply';render();toast('Salamat, '+nm.split(' ')[0]+'! Naka-login ka na.')}
+    else{await CL.auth.signInWithEmailAndPassword(em,pin);V.breg=false}}
+  catch(e){btn.disabled=false;toast(e.code==='auth/email-already-in-use'||e.code==='auth/credential-already-in-use'?'May account na ang number na ito. Mag-login na lang.':['auth/wrong-password','auth/invalid-credential','auth/user-not-found','auth/invalid-login-credentials'].includes(e.code)?'Mali ang number o PIN':(AERR[e.code]||e.code||'May error'))}}
 document.addEventListener('submit',e=>{
+  if(e.target.id==='fBL'){e.preventDefault();bAuth();return}
   if(e.target.id==='fP'){e.preventDefault();if(!pics.r)return toast('Ilagay ang screenshot');const l=loanOf(V.who),s=l.sched.find(x=>!x.paid);
     D.pays.push({id:uid(),uid:l.uid||'',lid:l.id,n:s.n,img:pics.r,kb:kb(pics.r),ref:$('rRef').value.trim(),ocr:$('rRef').dataset.ocr===$('rRef').value.trim()&&!!$('rRef').value.trim(),ramt:+$('rRef').dataset.amt||0,dup:refUsed($('rRef').value),io:document.querySelector('[name=pK]:checked')?.value==='io'?1:0,ts:tdy(),st:'new'});delete pics.r;save();render();toast('Naipadala! Aabisuhan ang admin.');return}
   if(e.target.id!=='fA')return;e.preventDefault();
