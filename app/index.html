@@ -191,7 +191,7 @@ function bSoon(){clearTimeout(bSoon.h);bSoon.h=setTimeout(bSync,1200)}
 async function bSync(){if(!CL.on||['admin','kolektor'].includes(CL.role))return;const ln=LN(),now=Date.now(),list=[];
   let seenPaid=null;try{seenPaid=JSON.parse(localStorage.getItem('tjl-paid')||'null')}catch(_){}const first=!seenPaid;seenPaid=seenPaid||{};const fresh=[];
   D.loans.forEach(l=>{l.sched.forEach(s=>{const k=l.id+':'+s.n;if(s.paid&&!seenPaid[k]){seenPaid[k]=1;if(!first&&!s.fw)fresh.push({l,s})}})
-    if(!pushOn())l.sched.filter(s=>!s.paid).slice(0,3).forEach(s=>REM.forEach(([o,h,msg],i)=>{const [y,m,d]=addD(s.due,o).split('-').map(Number),at=new Date(y,m-1,d,h);if(+at>now)list.push({id:nid(l.id+s.n+'r'+i),title:D.set.name,body:`${msg}: Hulog #${s.n}, ${peso(s.amt)}. Magbayad sa GCash ${D.set.gcash} at i-upload ang resibo sa app.`,schedule:{at,allowWhileIdle:true}})}))});
+    if(!pushOn())l.sched.filter(s=>!s.paid).slice(0,3).forEach(s=>remPlan(l,s).forEach(({at:ds,h,msg,k})=>{const [y,m,d]=ds.split('-').map(Number),at=new Date(y,m-1,d,h);if(+at>now)list.push({id:nid(l.id+s.n+'r'+k),title:D.set.name,body:`${msg}: Hulog #${s.n}, ${peso(s.amt)}. Magbayad sa GCash ${D.set.gcash} at i-upload ang resibo sa app.`,schedule:{at,allowWhileIdle:true}})}))});
   const acks={},me=CL.user?.uid;
   D.people.filter(p=>p.status==='approved'&&p.uid===me).forEach(p=>{const k='ap:'+p.id;if(seenPaid[k])return;seenPaid[k]=1;if(!D.loans.some(l=>l.mid===p.id)){fresh.push({body:`Aprubado na ang loan application mo! Hintayin ang release ng pera mula sa ${D.set.name}.`});acks[k]=1}});
   D.loans.forEach(l=>{const k='rel:'+l.id;if(seenPaid[k])return;seenPaid[k]=1;if(l.sched.some(s=>s.paid))return;const r=relOf(l),s1=l.sched[0];fresh.push({body:`Na-release na ang loan mo: ${peso(r.amt||l.amount)} ${r.how==='cash'?'(cash)':'sa GCash'} noong ${fdY(r.date)}. Unang hulog: ${peso(s1.amt)} sa ${fdY(s1.due)}. Paaalalahanan ka ng app bago ang bawat hulog.`});acks[l.id]=1});
@@ -199,7 +199,7 @@ async function bSync(){if(!CL.on||['admin','kolektor'].includes(CL.role))return;
   D.pays.filter(x=>x.st==='no'&&!seenPaid['no:'+x.id]).forEach(x=>{seenPaid['no:'+x.id]=1;if(!first)fresh.push({rej:x})});
   try{localStorage.setItem('tjl-paid',JSON.stringify(seenPaid))}catch(_){}
   fresh.forEach((f,i)=>{const body=f.body||(f.rej?`Hindi natanggap ang resibo para sa Hulog #${f.rej.n}. Pakitingnan at mag-upload ulit.`:`Bayad ka na para sa Hulog #${f.s.n} (${peso(f.s.amt)}${f.s.io?', interest lang':''}). Salamat!`);toast(body);if(ln&&!pushOn())list.push({id:nid('p'+now+i),title:D.set.name,body,schedule:{at:new Date(now+1500+i*500),allowWhileIdle:true}})});
-  if(!ln)return;try{const pd=await ln.getPending();if(pd.notifications?.length)await ln.cancel({notifications:pd.notifications.map(x=>({id:x.id}))});if(list.length)await ln.schedule({notifications:list.slice(0,60)})}catch(e){console.warn('notif',e)}}
+  if(!ln)return;try{const pd=await ln.getPending();if(pd.notifications?.length)await ln.cancel({notifications:pd.notifications.map(x=>({id:x.id}))});if(list.length)await ln.schedule({notifications:list.sort((x,y)=>x.schedule.at-y.schedule.at).slice(0,60)})}catch(e){console.warn('notif',e)}}
 function clRender(){if($('sheet').classList.contains('on')||document.activeElement?.matches('input,textarea,select')||tab==='apply'){CL.pend=true;return}CL.pend=false;navR();$('view').innerHTML=V[tab]()}
 function clPush(){if(!CL.ready)return;const db=CL.db,r=CL.role,W=[];
   (r==='admin'?COLS:r==='kolektor'?['loans','coll','rems','visits']:['people','pays']).forEach(c=>{const last=CL.last[c]||new Map(),cur=new Map();
@@ -245,14 +245,19 @@ function dueList(){
 }
 function hsh(t){let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h}
 function days(a,b){const p=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)}
-const REM=[[-2,8,'2 araw na lang bago ang hulog mo'],[-1,8,'Bukas na ang hulog mo'],[0,8,'Ngayon ang hulog mo'],[0,18,'Paalala ulit: ngayon ang hulog mo'],[1,8,'Lagpas na ng 1 araw ang hulog mo'],[2,8,'Lagpas na ng 2 araw ang hulog mo'],[3,8,'Ika-7 paalala: pupuntahan ka na ng kolektor kapag hindi pa bayad']];
+// Paalala rule (2026-12-16): 6 AM at 6 PM. Araw 1 ng bawat hulog-period, tapos tuwing 6 na araw; araw-araw sa huling 3 araw bago due, sa due date, at 3 araw pagkalagpas.
+const RH=[6,18];
+function remPlan(l,s){const i=l.sched.indexOf(s),P=i>0?l.sched[i-1].due:(l.rel?.date||l.start),D=s.due,out=[],add=(o,h,msg)=>out.push({at:addD(D,o),h,tm:hh(h),msg,k:o+'@'+h});
+  for(let k=1;k<days(P,D)-3;k+=6){const o=k-days(P,D);RH.forEach(h=>add(o,h,`Paalala: ang hulog mo ay sa ${fdate(D)}, ${-o} araw pa`))}
+  for(let o=-3;o<=3;o++)RH.forEach(h=>add(o,h,o<0?(o===-1?'Bukas na ang hulog mo':`${-o} araw na lang bago ang hulog mo`):o===0?(h===6?'Ngayon ang hulog mo':'Paalala ulit: ngayon ang hulog mo'):o===3&&h===18?'Huling paalala: pupuntahan ka na ng kolektor kapag hindi pa bayad':`Lagpas na ng ${o} araw ang hulog mo`));
+  return out}
 const hh=h=>(h>12?h-12:h)+':00 '+(h<12?'AM':'PM');
-function nlog(l,s){const t=tdy(),nh=new Date().getHours();return REM.map(([o,h,msg])=>({at:addD(s.due,o),h,tm:hh(h),msg})).filter(x=>(x.at<t||x.at===t&&x.h<=nh)&&!(s.paid&&s.on&&s.on<=x.at))}
+function nlog(l,s){const t=tdy(),nh=new Date().getHours();return remPlan(l,s).filter(x=>(x.at<t||x.at===t&&x.h<=nh)&&!(s.paid&&s.on&&s.on<=x.at))}
 const remCount=(l,s)=>nlog(l,s).length;
 const seenOf=p=>p&&p.uid&&CL.seen?CL.seen[p.uid]:null;
 function lost(p){if(!CL.on||!CL.seenReady||!p||!p.uid)return false;const sn=seenOf(p);return !sn||days(sn.ts,tdy())>=(+D.set.lostDays||3)||sn.perm==='denied'}
-function escal(l,s){if(s.paid)return '';if(s.due<tdy()&&remCount(l,s)>=7)return 'call';if(lost(member(l.mid)))return 'lost';return ''}
-function nsum(l,s){const n=remCount(l,s),sn=seenOf(member(l.mid));return `${n}/7 paalala naipadala${sn?` · huling bukas ng app: ${fdate(sn.ts)}${sn.perm==='denied'?' (naka-off ang notif)':''}`:''}`}
+function escal(l,s){if(s.paid)return '';if(s.due<tdy()&&(days(s.due,tdy())>3||nlog(l,s).some(x=>x.k==='3@18')))return 'call';if(lost(member(l.mid)))return 'lost';return ''}
+function nsum(l,s){const n=remCount(l,s),sn=seenOf(member(l.mid));return `${n} paalala naipadala${sn?` · huling bukas ng app: ${fdate(sn.ts)}${sn.perm==='denied'?' (naka-off ang notif)':''}`:''}`}
 const LT={biz:'Negosyo',sal:'Salary loan',col:'Collateral loan',atm:'ATM loan'};
 const BTYPES=['Sari-sari store','Karinderya / pagkain','Ukay-ukay / damit','Online selling','Tindahan sa palengke','Serbisyo (parlor, laundry, atbp.)','Pagsasaka / pangingisda','Iba pa'];
 const CTYPES=['Titulo ng lupa','OR/CR ng motor o sasakyan','Alahas','Appliance o gadget','Iba pa'];
@@ -276,7 +281,7 @@ const VWHY=['Wala sa bahay','Walang pera ngayon, babalik','Nangakong magbabayad 
 const bal=l=>l.sched.filter(s=>!s.paid).reduce((a,s)=>a+s.amt,0);
 const brgy=m=>(m.address||'').split(',')[0].trim();
 function routeItems(l,m){const t=tdy(),base=l.sched.filter(s=>!s.paid&&!D.pays.some(x=>x.lid===l.id&&x.n===s.n&&x.st==='new'));if(!base.length)return null;
-  if(base.some(s=>s.due<t&&remCount(l,s)>=7))return {why:'call',items:base.filter(s=>s.due<t)};
+  if(base.some(s=>s.due<t&&escal(l,s)==='call'))return {why:'call',items:base.filter(s=>s.due<t)};
   if(lost(m)){const it=base.filter(s=>s.due<=t);return {why:'lost',items:it.length?it:[base[0]]}}return null}
 function routeList(){const g=[];D.loans.forEach(l=>{const m=member(l.mid);if(!m)return;const r=routeItems(l,m);if(r)g.push({l,m,...r})});
   return g.sort((a,b)=>brgy(a.m).localeCompare(brgy(b.m))||a.m.name.localeCompare(b.m.name))}
@@ -304,7 +309,7 @@ function protLine(l){const on=D.set.prot.on,p=l.prot,unpaid=l.sched.some(s=>!s.p
   if(!p&&!on)return '';
   return `<div class="stat" style="margin:8px 0"><div class="row2" style="justify-content:space-between"><span><strong>Loan protection (in-house)</strong> · ${p?PST[p.st]+' · ₱'+p.fee+' fee':'wala'}</span>${can&&(on||p)?`<button class="b2" data-ptog="${l.id}">${p?'Tanggalin':'Idagdag'}</button>`:''}</div>${p?.st==='active'&&unpaid?`<button class="b2" data-clm="${l.id}" style="margin-top:8px">Mag-file ng claim (pumanaw ang borrower)</button>`:''}</div>`}
 function protBox(){const p=D.set.prot;if(!p.on)return '';return `<div class="stat" style="margin-top:12px"><label class="chk" style="margin:0"><input type="checkbox" id="aPr"><span><strong style="font-size:17px">Loan protection (in-house)</strong> · hindi sapilitan<br><span class="mut" id="aPrF"></span></span></label><p class="mut" style="margin:8px 0 0">${esc(D.set.name)} mismo ang nagbibigay nito, hindi insurance company at hindi taya. Kapag pumanaw ka habang may utang pa, <b>buburahin ang natitirang balanse</b> para hindi ito mapasa sa pamilya mo. Walang perang ibibigay. Pwede kang mag-apply kahit hindi ka sumali.</p></div>`}
-const ETAG={call:'<span class="tag od">7 paalala na: kolektor na</span>',lost:'<span class="tag od">Hindi na nagbubukas ng app</span>'};
+const ETAG={call:'<span class="tag od">Tapos na ang paalala: kolektor na</span>',lost:'<span class="tag od">Hindi na nagbubukas ng app</span>'};
 const kb=u=>Math.round(u.length*3/4/1024);
 const av=p=>p.selfie?`<img class="av" src="${p.selfie}" alt="">`:`<div class="av">${esc(ini(p.name))}</div>`;
 
@@ -319,7 +324,7 @@ function navR(){
 function alertBox(){
   const d=dueList(),od=d.filter(x=>x.od).length,td=d.filter(x=>x.today).length;
   if(!od&&!td)return '';const call=dueList().filter(x=>escal(x.l,x.s)).length;
-  return `<div class="alert"><div><b>${td} due ngayon · ${od} lagpas na · ${call} para sa kolektor</b><div style="font-size:14px">Ang app ang nagpapaalala sa borrower (7 beses). Kolektor lang kapag hindi pa rin bayad o nawala ang app.</div></div><button id="notif">Subukan ang notif</button></div>`;
+  return `<div class="alert"><div><b>${td} due ngayon · ${od} lagpas na · ${call} para sa kolektor</b><div style="font-size:14px">Ang app ang nagpapaalala sa borrower (6 AM at 6 PM). Kolektor lang kapag hindi pa rin bayad o nawala ang app.</div></div><button id="notif">Subukan ang notif</button></div>`;
 }
 
 const V={
@@ -459,7 +464,7 @@ my(){
 },
 route(){
   const r=routeList(),t=tdy(),done=D.coll.filter(c=>c.ts===t),dt=done.reduce((a,c)=>a+c.amt,0),need=r.reduce((a,x)=>a+x.items.reduce((b,s)=>b+s.amt,0),0);
-  return `<div class="sec"><h2>Ruta ngayon</h2><span class="mut">${fdate(t)} · ${esc(kName())}</span></div><div class="stats"><div class="stat"><b>${r.length}</b>Bahay na pupuntahan</div><div class="stat"><b>${peso(need)}</b>Kokolektahin</div><div class="stat"><b>${peso(dt)}</b>Nakolekta ngayon</div><div class="stat"><b>${peso(D.coll.filter(c=>!c.rid).reduce((a,c)=>a+c.amt,0))}</b>Hawak na cash (hindi pa na-remit)</div></div><p class="note">Ang app ang naniningil (7 paalala). Lalabas lang dito ang <b>lagpas na at 7 beses nang pinaalalahanan</b>, o ang <b>hindi na nagbubukas ng app</b> ng ${+D.set.lostDays||3} araw (baka in-uninstall). Nakaayos ayon sa barangay.</p>`+
+  return `<div class="sec"><h2>Ruta ngayon</h2><span class="mut">${fdate(t)} · ${esc(kName())}</span></div><div class="stats"><div class="stat"><b>${r.length}</b>Bahay na pupuntahan</div><div class="stat"><b>${peso(need)}</b>Kokolektahin</div><div class="stat"><b>${peso(dt)}</b>Nakolekta ngayon</div><div class="stat"><b>${peso(D.coll.filter(c=>!c.rid).reduce((a,c)=>a+c.amt,0))}</b>Hawak na cash (hindi pa na-remit)</div></div><p class="note">Ang app ang naniningil (paalala 6 AM at 6 PM). Lalabas lang dito ang <b>lagpas na ng 3 araw at tapos na ang lahat ng paalala</b>, o ang <b>hindi na nagbubukas ng app</b> ng ${+D.set.lostDays||3} araw (baka in-uninstall). Nakaayos ayon sa barangay.</p>`+
   (r.length?`<div class="cards">${r.map(({l,m,items,why})=>{const od=days(items[0].due,t),tot=items.reduce((a,s)=>a+s.amt,0);return `<div class="card">${av(m)}<div><div class="row2" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="tag od">${why==='lost'?'Nawala sa app':`Lagpas ${od} araw · 7 paalala na`}</span></div>
   <div class="mut">${esc(m.address)} ${mapA(m.loc)} · <a class="lnk" href="tel:${esc(m.phone)}">${esc(m.phone)}</a></div>
   <div class="mut">${items.length} hulog: ${items.map(s=>'#'+s.n).join(', ')}${l.prot?.st==='active'?' · may protection':''}</div>${D.pays.some(x=>x.lid===l.id&&x.st==='new')?'<div><span class="tag dt">May GCash resibo na hinihintay ang kumpirma. Huwag munang singilin ulit.</span></div>':''}${vnote(l.id)}
@@ -525,7 +530,7 @@ function relForm(r,lockDate){const g=r.how!=='cash';return `<div class="sec"><h2
   <p class="mut" id="relD"></p><div class="warn" id="relW" style="display:none"></div>`}
 function relHow(){const g=$('nHow').value!=='cash';$('nImL').textContent=g?'Screenshot ng GCash na pinadala mo':'Litrato ng pinirmahang resibo (optional)';$('nRL').textContent=g?'GCash reference no.':'Resibo no. o tala (optional)';$('nR').placeholder=g?'13-digit ref':'Hal. Resibo 0012, inabot sa bahay';$('nR').inputMode=g?'numeric':'text';if(!pics.rel)$('relOcr').textContent=g?'Babasahin ng app ang petsa, halaga at reference no. Pwede mong itama.':'Kung cash, i-type na lang ang petsa at halaga.';relCheck()}
 function relCheck(){if(!$('nHow'))return;const g=$('nHow').value!=='cash',ref=$('nR').value,dt=$('nS').value,ra=+$('nRA').value||0,la=$('nA')?+$('nA').value||0:+$('nRA').dataset.loan||0,lid=$('sh').querySelector('[data-relsv]')?.dataset.relsv,skip=D.loans.find(l=>l.id===lid),f=$('nF')?$('nF').value!=='month':skip?wkOf(skip):true,t=tdy(),W=[];
-  if(dt){const d1=f?addD(dt,7):addM(dt,1);$('relD').innerHTML=`Dito magsisimula ang bilang: <b>unang hulog ${fdY(d1)}</b>, at ang 7 paalala sa borrower ay mula 2 araw bago nito.`;if(d1<t&&!$('nS').disabled)W.push('Luma ang petsa: lagpas na agad ang unang hulog ('+fdY(d1)+'). Siguraduhing tama.')}
+  if(dt){const d1=f?addD(dt,7):addM(dt,1);$('relD').innerHTML=`Dito magsisimula ang bilang: <b>unang hulog ${fdY(d1)}</b>, Paalala sa borrower tuwing 6 AM at 6 PM: unang araw, tuwing 6 na araw, at araw-araw sa huling 3 araw bago ang due.`;if(d1<t&&!$('nS').disabled)W.push('Luma ang petsa: lagpas na agad ang unang hulog ('+fdY(d1)+'). Siguraduhing tama.')}
   if(dt>t)W.push('Hindi pwedeng future ang petsa ng release.');
   if(g){const h=refHit(ref,skip),n=dig(ref).length;if(h)W.push('Nagamit na ang ref no. na ito: '+h+'. Hindi ito ma-save.');else if(n&&n!==13)W.push('Karaniwang 13 digits ang GCash ref. '+n+' ang nailagay.');if(!pics.rel&&!$('pRel').getAttribute('src'))W.push('Wala pang screenshot ng GCash. Mas mabuting meron bilang patunay.')}
   if(ra&&la&&ra!==la)W.push(`Magkaiba ang halagang ibinigay (${peso(ra)}) at ang loan (${peso(la)}).`);
@@ -550,9 +555,9 @@ const fdt=iso=>new Date(iso).toLocaleString('fil-PH',{month:'short',day:'numeric
 function ackTag(p,k,what){if(!CL.on)return '';const a=ackOf(p,k),pk=k.startsWith('ap:')?((CL.plog||{})['p_'+k.slice(3)]||{}).ap:((CL.plog||{})[k]||{}).rel;if(pk&&!a)return `<span class="tag pd">Push ✓ ${fdt(pk)}</span>`;return a?`<span class="tag pd">✓ Naabisuhan ${fdt(a.at)}</span>`:p&&p.uid?`<span class="tag dt">Hindi pa nabubuksan ang ${what}</span>`:''}
 function remHist(l){const p=member(l.mid),a=ackOf(p,l.id),pl=(CL.plog||{})[l.id]||{},t=tdy(),nh=new Date().getHours(),R=[];let n=0;const pt=k=>pl[k]?`<span class="tag pd">Push ✓ ${fdt(pl[k])}</span>`:'';
   R.push(`<tr><td>1</td><td>${fdY(relOf(l).date)}</td><td>📩 Abiso ng release${a?`<div class="mut">Natanggap sa phone: ${fdt(a.at)}</div>`:''}</td><td style="text-align:end">${pt('rel')||(a?'<span class="tag pd">Naipadala</span>':CL.on&&p?.uid?'<span class="tag dt">Hinihintay</span>':'<span class="tag">Local mode</span>')}</td></tr>`);if(a||pl.rel)n++;
-  l.sched.forEach(s=>REM.forEach(([o,h,msg],i)=>{const at=addD(s.due,o);if(!(at<t||at===t&&h<=nh)||(s.paid&&s.on&&s.on<=at))return;const k=s.n+':'+i;if(a||pl[k])n++;R.push(`<tr><td>${i+1}/7</td><td>${fdY(at)} ${hh(h)}</td><td>Hulog #${s.n}: ${esc(msg)}</td><td style="text-align:end">${pt(k)||(a?'<span class="tag pd">Naipadala</span>':CL.on?'<span class="tag">Wala pa</span>':'—')}</td></tr>`)}));
-  const nx=l.sched.find(s=>!s.paid),up=nx?REM.map(([o,h],i)=>({at:addD(nx.due,o),h,i})).find(x=>x.at>t||x.at===t&&x.h>nh):null;
-  return `<details style="margin:8px 0"><summary><b>Kasaysayan ng paalala</b> · ${n} naipadala${up?` · susunod: ${fdY(up.at)} ${hh(up.h)} (${up.i+1}/7, hulog #${nx.n})`:''}</summary>${a||pl.rel||!CL.on?'':'<p class="mut">Hindi pa nabubuksan ng borrower ang app mula nang i-release, kaya wala pang naka-schedule na paalala sa phone niya. Tawagan o i-text muna siya.</p>'}<table class="sched">${R.join('')}</table></details>`}
+  l.sched.forEach(s=>remPlan(l,s).forEach(({at,h,msg,k:kk},i)=>{if(!(at<t||at===t&&h<=nh)||(s.paid&&s.on&&s.on<=at))return;const k=s.n+':'+kk;if(a||pl[k])n++;R.push(`<tr><td>#${i+1}</td><td>${fdY(at)} ${hh(h)}</td><td>Hulog #${s.n}: ${esc(msg)}</td><td style="text-align:end">${pt(k)||(a?'<span class="tag pd">Naipadala</span>':CL.on?'<span class="tag">Wala pa</span>':'—')}</td></tr>`)}));
+  const nx=l.sched.find(s=>!s.paid),up=nx?remPlan(l,nx).map((x,i)=>({...x,i})).find(x=>x.at>t||x.at===t&&x.h>nh):null;
+  return `<details style="margin:8px 0"><summary><b>Kasaysayan ng paalala</b> · ${n} naipadala${up?` · susunod: ${fdY(up.at)} ${hh(up.h)} (#${up.i+1}, hulog #${nx.n})`:''}</summary>${a||pl.rel||!CL.on?'':'<p class="mut">Hindi pa nabubuksan ng borrower ang app mula nang i-release, kaya wala pang naka-schedule na paalala sa phone niya. Tawagan o i-text muna siya.</p>'}<table class="sched">${R.join('')}</table></details>`}
 function zoom(src){const z=document.createElement('div');z.style.cssText='position:fixed;inset:0;background:#000d;z-index:99;display:flex;align-items:center;justify-content:center;padding:12px';z.innerHTML=`<img src="${src}" alt="" style="max-width:100%;max-height:100%;border-radius:8px">`;z.onclick=()=>z.remove();document.body.appendChild(z)}
 function findAmt(t){const m=t.match(/(?:Total\s+Amount\s+Sent|Amount|PHP|P|₱)\s*[:.]?\s*([\d,]+\.\d{2})/i);return m?+m[1].replace(/,/g,''):0}
 const rno=()=>'R'+tdy().slice(2).replace(/-/g,'')+'-'+String(D.coll.length+1).padStart(3,'0');
