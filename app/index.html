@@ -82,6 +82,7 @@ label.chk{display:flex;gap:10px;font-weight:400;align-items:flex-start}.chk inpu
 <div class="sheet" id="sheet"><div id="sh"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="fcm.js"></script>
 <script>
 {
 const K='tjl3';
@@ -164,7 +165,9 @@ function clListen(){CL.unsub.forEach(f=>f());CL.unsub=[];CL.last={};CL.staff=[];
   COLS.forEach(c=>{D[c]=[];CL.last[c]=new Map()});
   (r==='admin'?COLS:r==='kolektor'?COLS.filter(c=>c!=='claims'):['people','loans','pays']).forEach(c=>{const q=staff?db.collection(c):db.collection(c).where('uid','==',me);
     CL.unsub.push(q.onSnapshot(sn=>{const a=sn.docs.map(d=>d.data());D[c]=a;CL.last[c]=new Map(a.map(x=>[x.id,JSON.stringify(x)]));clRender();if(!staff)bSoon()},e=>console.warn(c,e.code)))});
-  CL.unsub.push(db.doc('meta/settings').onSnapshot(d=>{if(d.exists){D.set={...D.set,...d.data()};CL.lastSet=JSON.stringify(d.data());clRender()}},()=>{}));
+  CL.unsub.push(db.doc('meta/settings').onSnapshot(d=>{if(d.exists){D.set={...D.set,...d.data()};CL.lastSet=JSON.stringify(d.data());clRender();pushReg()}},()=>{}));
+  CL.unsub.push(db.doc('meta/push').onSnapshot(d=>{CL.push=d.exists?d.data():null;if(!staff)bSoon();else clRender()},()=>{}));
+  if(staff){CL.plog={};CL.unsub.push(db.collection('pushlog').onSnapshot(sn=>{CL.plog={};sn.docs.forEach(d=>CL.plog[d.id]=d.data().sent||{});clRender()},()=>{}))}
   if(staff){CL.seen={};CL.seenReady=false;CL.unsub.push(db.collection('seen').onSnapshot(sn=>{CL.seen={};sn.docs.forEach(d=>CL.seen[d.id]=d.data());CL.seenReady=true;clRender()},()=>{}))}
   else{beat();CL.bAfter=true}
   if(r==='admin')CL.unsub.push(db.collection('staff').onSnapshot(sn=>{CL.staff=sn.docs.map(d=>d.data());clRender()},()=>{}));
@@ -174,18 +177,28 @@ const nid=t=>hsh(t)%2000000000+1;
 async function notifPerm(){const ln=LN();if(!ln)return 'web';try{let r=await ln.checkPermissions();if(r.display==='prompt'||r.display==='prompt-with-rationale')r=await ln.requestPermissions();return r.display}catch(_){return 'err'}}
 async function beat(){if(!CL.on||!CL.user)return;const perm=await notifPerm();try{await CL.db.doc('seen/'+CL.user.uid).set({uid:CL.user.uid,ts:tdy(),at:new Date().toISOString(),perm,app:!!LN()},{merge:true})}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CL.on&&CL.bAfter)beat()});
+const PN=()=>window.TJ_FCM?window.Capacitor?.Plugins?.PushNotifications:null;
+const pushOn=()=>!!(CL.on&&D.set.push&&PN()&&localStorage.getItem('tjl-push')&&CL.push&&CL.push.last&&Date.now()-Date.parse(CL.push.last)<3*3600e3);
+async function pushReg(){const pn=PN();if(!pn||!CL.on||!CL.user||!D.set.push||pushReg.busy)return;pushReg.busy=1;
+  try{let r=await pn.checkPermissions();if(r.receive!=='granted')r=await pn.requestPermissions();if(r.receive!=='granted'){localStorage.removeItem('tjl-push');return}
+    try{await pn.createChannel({id:'paalala',name:'Paalala at abiso',description:'Hulog, release at bayad',importance:5,visibility:1,vibration:true})}catch(_){}
+    await pn.removeAllListeners();
+    pn.addListener('registration',t=>{localStorage.setItem('tjl-push',t.value);CL.db.doc('tokens/'+CL.user.uid).set({uid:CL.user.uid,token:t.value,role:CL.role||'',at:new Date().toISOString()}).catch(e=>console.warn('token',e));bSoon()});
+    pn.addListener('registrationError',e=>console.warn('push',e));
+    pn.addListener('pushNotificationReceived',n=>toast(n.body||n.title||''));
+    await pn.register()}catch(e){console.warn('push',e)}finally{pushReg.busy=0}}
 function bSoon(){clearTimeout(bSoon.h);bSoon.h=setTimeout(bSync,1200)}
 async function bSync(){if(!CL.on||['admin','kolektor'].includes(CL.role))return;const ln=LN(),now=Date.now(),list=[];
   let seenPaid=null;try{seenPaid=JSON.parse(localStorage.getItem('tjl-paid')||'null')}catch(_){}const first=!seenPaid;seenPaid=seenPaid||{};const fresh=[];
   D.loans.forEach(l=>{l.sched.forEach(s=>{const k=l.id+':'+s.n;if(s.paid&&!seenPaid[k]){seenPaid[k]=1;if(!first&&!s.fw)fresh.push({l,s})}})
-    l.sched.filter(s=>!s.paid).slice(0,3).forEach(s=>REM.forEach(([o,h,msg],i)=>{const [y,m,d]=addD(s.due,o).split('-').map(Number),at=new Date(y,m-1,d,h);if(+at>now)list.push({id:nid(l.id+s.n+'r'+i),title:D.set.name,body:`${msg}: Hulog #${s.n}, ${peso(s.amt)}. Magbayad sa GCash ${D.set.gcash} at i-upload ang resibo sa app.`,schedule:{at,allowWhileIdle:true}})}))});
+    if(!pushOn())l.sched.filter(s=>!s.paid).slice(0,3).forEach(s=>REM.forEach(([o,h,msg],i)=>{const [y,m,d]=addD(s.due,o).split('-').map(Number),at=new Date(y,m-1,d,h);if(+at>now)list.push({id:nid(l.id+s.n+'r'+i),title:D.set.name,body:`${msg}: Hulog #${s.n}, ${peso(s.amt)}. Magbayad sa GCash ${D.set.gcash} at i-upload ang resibo sa app.`,schedule:{at,allowWhileIdle:true}})}))});
   const acks={},me=CL.user?.uid;
   D.people.filter(p=>p.status==='approved'&&p.uid===me).forEach(p=>{const k='ap:'+p.id;if(seenPaid[k])return;seenPaid[k]=1;if(!D.loans.some(l=>l.mid===p.id)){fresh.push({body:`Aprubado na ang loan application mo! Hintayin ang release ng pera mula sa ${D.set.name}.`});acks[k]=1}});
   D.loans.forEach(l=>{const k='rel:'+l.id;if(seenPaid[k])return;seenPaid[k]=1;if(l.sched.some(s=>s.paid))return;const r=relOf(l),s1=l.sched[0];fresh.push({body:`Na-release na ang loan mo: ${peso(r.amt||l.amount)} ${r.how==='cash'?'(cash)':'sa GCash'} noong ${fdY(r.date)}. Unang hulog: ${peso(s1.amt)} sa ${fdY(s1.due)}. Paaalalahanan ka ng app bago ang bawat hulog.`});acks[l.id]=1});
   if(Object.keys(acks).length&&me){const at=new Date().toISOString(),o={};Object.keys(acks).forEach(k=>o[k]={at,app:!!ln});CL.db.doc('seen/'+me).set({uid:me,ack:o},{merge:true}).catch(()=>{})}
   D.pays.filter(x=>x.st==='no'&&!seenPaid['no:'+x.id]).forEach(x=>{seenPaid['no:'+x.id]=1;if(!first)fresh.push({rej:x})});
   try{localStorage.setItem('tjl-paid',JSON.stringify(seenPaid))}catch(_){}
-  fresh.forEach((f,i)=>{const body=f.body||(f.rej?`Hindi natanggap ang resibo para sa Hulog #${f.rej.n}. Pakitingnan at mag-upload ulit.`:`Bayad ka na para sa Hulog #${f.s.n} (${peso(f.s.amt)}${f.s.io?', interest lang':''}). Salamat!`);toast(body);if(ln)list.push({id:nid('p'+now+i),title:D.set.name,body,schedule:{at:new Date(now+1500+i*500),allowWhileIdle:true}})});
+  fresh.forEach((f,i)=>{const body=f.body||(f.rej?`Hindi natanggap ang resibo para sa Hulog #${f.rej.n}. Pakitingnan at mag-upload ulit.`:`Bayad ka na para sa Hulog #${f.s.n} (${peso(f.s.amt)}${f.s.io?', interest lang':''}). Salamat!`);toast(body);if(ln&&!pushOn())list.push({id:nid('p'+now+i),title:D.set.name,body,schedule:{at:new Date(now+1500+i*500),allowWhileIdle:true}})});
   if(!ln)return;try{const pd=await ln.getPending();if(pd.notifications?.length)await ln.cancel({notifications:pd.notifications.map(x=>({id:x.id}))});if(list.length)await ln.schedule({notifications:list.slice(0,60)})}catch(e){console.warn('notif',e)}}
 function clRender(){if($('sheet').classList.contains('on')||document.activeElement?.matches('input,textarea,select')||tab==='apply'){CL.pend=true;return}CL.pend=false;navR();$('view').innerHTML=V[tab]()}
 function clPush(){if(!CL.ready)return;const db=CL.db,r=CL.role,W=[];
@@ -381,6 +394,7 @@ set(){
   <label for="sF">Default na hulog (pwedeng palitan ng borrower)</label><select id="sF"><option value="week" ${D.set.freq==='week'?'selected':''}>Lingguhan</option><option value="month" ${D.set.freq==='month'?'selected':''}>Buwanan</option></select>
   <label for="sA">ATM loan</label><select id="sA"><option value="1" ${D.set.atm?'selected':''}>I-offer</option><option value="0" ${D.set.atm?'':'selected'}>Huwag i-offer</option></select>
   <div class="warn"><strong>Tungkol sa ATM loan:</strong> Ayon sa SEC (MC 18-2019 at MC 3-2022), bawal sa lending at financing companies ang mag-hold ng ATM card ng borrower bilang collateral. Bawal din sa terms ng bangko na ipahawak ang card at PIN sa iba. Ipa-check muna sa abogado bago gamitin.</div>
+  <label for="sPu">Push notification (galing sa server, kahit sarado ang app)</label><select id="sPu"><option value="0">Naka-off: paalala mula sa phone lang</option><option value="1" ${D.set.push?'selected':''}>Naka-on</option></select><p class="mut">${!CL.on?'Kailangan ng online database.':CL.push&&CL.push.last?`Huling takbo ng tagapagpadala: ${fdt(CL.push.last)} · ${+CL.push.sent||0} naipadala${Date.now()-Date.parse(CL.push.last)>3*3600e3?' · <b>Matagal nang hindi tumatakbo. Gagamitin muna ang paalala mula sa phone.</b>':''}`:'Hindi pa tumatakbo ang tagapagpadala (kailangan ang FIREBASE_SA sa GitHub). Habang wala, paalala mula sa phone ang gagamitin.'}</p>
   <label for="sLD">Ilang araw na hindi nagbubukas ng app bago puntahan ng kolektor</label><input id="sLD" type="number" inputmode="numeric" value="${+D.set.lostDays||3}">
   <label for="sK">Pangalan ng kolektor</label><input id="sK" value="${esc(D.set.kname)}">
   <div class="sec"><h2>Loan protection (in-house)</h2></div>
@@ -533,12 +547,12 @@ function relEdit(lid){const l=D.loans.find(x=>x.id===lid),lock=l.sched.some(s=>s
   $('nRA').dataset.loan=l.amount;relCheck()}
 const ackOf=(p,k)=>{const sn=seenOf(p);return sn&&sn.ack?sn.ack[k]:null};
 const fdt=iso=>new Date(iso).toLocaleString('fil-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-function ackTag(p,k,what){if(!CL.on)return '';const a=ackOf(p,k);return a?`<span class="tag pd">✓ Naabisuhan ${fdt(a.at)}</span>`:p&&p.uid?`<span class="tag dt">Hindi pa nabubuksan ang ${what}</span>`:''}
-function remHist(l){const p=member(l.mid),a=ackOf(p,l.id),t=tdy(),nh=new Date().getHours(),R=[];let n=0;
-  R.push(`<tr><td>1</td><td>${fdY(relOf(l).date)}</td><td>📩 Abiso ng release${a?`<div class="mut">Natanggap sa phone: ${fdt(a.at)}</div>`:''}</td><td style="text-align:end">${a?'<span class="tag pd">Naipadala</span>':CL.on&&p?.uid?'<span class="tag dt">Hinihintay</span>':'<span class="tag">Local mode</span>'}</td></tr>`);if(a)n++;
-  l.sched.forEach(s=>REM.forEach(([o,h,msg],i)=>{const at=addD(s.due,o);if(!(at<t||at===t&&h<=nh)||(s.paid&&s.on&&s.on<=at))return;if(a)n++;R.push(`<tr><td>${i+1}/7</td><td>${fdY(at)} ${hh(h)}</td><td>Hulog #${s.n}: ${esc(msg)}</td><td style="text-align:end">${a?'<span class="tag pd">Naipadala</span>':CL.on?'<span class="tag">Wala pa</span>':'—'}</td></tr>`)}));
+function ackTag(p,k,what){if(!CL.on)return '';const a=ackOf(p,k),pk=k.startsWith('ap:')?((CL.plog||{})['p_'+k.slice(3)]||{}).ap:((CL.plog||{})[k]||{}).rel;if(pk&&!a)return `<span class="tag pd">Push ✓ ${fdt(pk)}</span>`;return a?`<span class="tag pd">✓ Naabisuhan ${fdt(a.at)}</span>`:p&&p.uid?`<span class="tag dt">Hindi pa nabubuksan ang ${what}</span>`:''}
+function remHist(l){const p=member(l.mid),a=ackOf(p,l.id),pl=(CL.plog||{})[l.id]||{},t=tdy(),nh=new Date().getHours(),R=[];let n=0;const pt=k=>pl[k]?`<span class="tag pd">Push ✓ ${fdt(pl[k])}</span>`:'';
+  R.push(`<tr><td>1</td><td>${fdY(relOf(l).date)}</td><td>📩 Abiso ng release${a?`<div class="mut">Natanggap sa phone: ${fdt(a.at)}</div>`:''}</td><td style="text-align:end">${pt('rel')||(a?'<span class="tag pd">Naipadala</span>':CL.on&&p?.uid?'<span class="tag dt">Hinihintay</span>':'<span class="tag">Local mode</span>')}</td></tr>`);if(a||pl.rel)n++;
+  l.sched.forEach(s=>REM.forEach(([o,h,msg],i)=>{const at=addD(s.due,o);if(!(at<t||at===t&&h<=nh)||(s.paid&&s.on&&s.on<=at))return;const k=s.n+':'+i;if(a||pl[k])n++;R.push(`<tr><td>${i+1}/7</td><td>${fdY(at)} ${hh(h)}</td><td>Hulog #${s.n}: ${esc(msg)}</td><td style="text-align:end">${pt(k)||(a?'<span class="tag pd">Naipadala</span>':CL.on?'<span class="tag">Wala pa</span>':'—')}</td></tr>`)}));
   const nx=l.sched.find(s=>!s.paid),up=nx?REM.map(([o,h],i)=>({at:addD(nx.due,o),h,i})).find(x=>x.at>t||x.at===t&&x.h>nh):null;
-  return `<details style="margin:8px 0"><summary><b>Kasaysayan ng paalala</b> · ${n} naipadala${up?` · susunod: ${fdY(up.at)} ${hh(up.h)} (${up.i+1}/7, hulog #${nx.n})`:''}</summary>${a||!CL.on?'':'<p class="mut">Hindi pa nabubuksan ng borrower ang app mula nang i-release, kaya wala pang naka-schedule na paalala sa phone niya. Tawagan o i-text muna siya.</p>'}<table class="sched">${R.join('')}</table></details>`}
+  return `<details style="margin:8px 0"><summary><b>Kasaysayan ng paalala</b> · ${n} naipadala${up?` · susunod: ${fdY(up.at)} ${hh(up.h)} (${up.i+1}/7, hulog #${nx.n})`:''}</summary>${a||pl.rel||!CL.on?'':'<p class="mut">Hindi pa nabubuksan ng borrower ang app mula nang i-release, kaya wala pang naka-schedule na paalala sa phone niya. Tawagan o i-text muna siya.</p>'}<table class="sched">${R.join('')}</table></details>`}
 function zoom(src){const z=document.createElement('div');z.style.cssText='position:fixed;inset:0;background:#000d;z-index:99;display:flex;align-items:center;justify-content:center;padding:12px';z.innerHTML=`<img src="${src}" alt="" style="max-width:100%;max-height:100%;border-radius:8px">`;z.onclick=()=>z.remove();document.body.appendChild(z)}
 function findAmt(t){const m=t.match(/(?:Total\s+Amount\s+Sent|Amount|PHP|P|₱)\s*[:.]?\s*([\d,]+\.\d{2})/i);return m?+m[1].replace(/,/g,''):0}
 const rno=()=>'R'+tdy().slice(2).replace(/-/g,'')+'-'+String(D.coll.length+1).padStart(3,'0');
@@ -660,7 +674,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.reled)relEdit(b.dataset.reled);
   else if(b.dataset.relsv){const l=D.loans.find(x=>x.id===b.dataset.relsv),lock=l.sched.some(s=>s.paid),[R,er]=relRead(lock);if(er)return toast(er);const hit=R.how==='gcash'&&refHit(R.ref,l);if(hit)return toast('Nagamit na ang ref no.: '+hit);const o=relOf(l),dt=R.dt||o.date,mv=dt!==l.start&&!lock;
     if(mv){l.start=dt;l.sched.forEach((s,i)=>s.due=wkOf(l)?addD(dt,7*(i+1)):addM(dt,i+1))}l.ref=R.how==='gcash'?R.ref:'';l.rel={how:R.how,date:dt,amt:R.amt||l.amount,ref:R.ref,img:pics.rel||o.img||'',ocr:pics.relO||o.ocr||null,by:o.by||(CL.on&&CL.me)||D.set.aname||'Admin',at:o.at||new Date().toISOString(),ed:new Date().toISOString()};delete pics.rel;delete pics.relO;save();toast(mv?'Na-save. Inusog ang schedule: unang hulog '+fdY(l.sched[0].due):'Na-save ang release');detail(l.mid);render()}
-  else if(b.id==='sSave'){D.set.name=$('sN').value||'TJ Lending';D.set.gcash=$('sG').value.trim();D.set.rate=+$('sR').value||0;D.set.basis=$('sB').value;D.set.freq=$('sF').value;D.set.kname=$('sK').value.trim()||'Kolektor';D.set.atm=$('sA').value==='1';D.set.tiers=D.set.tiers.map((x,i)=>({max:+$('tM'+i).value||x.max,rate:+$('tR'+i).value||x.rate,flat:+$('tF'+i).value||flatOf(x)}));D.set.mrate=D.set.tiers[0].rate;D.set.rate=D.set.tiers[0].flat;D.set.lostDays=+$('sLD').value||3;D.set.io=$('sIO').value==='1';D.set.aname=$('sAN').value.trim();D.set.pin=$('sPin').value.replace(/\D/g,'');D.set.prot={on:$('pOn').value==='1',fee:+$('pF').value||0,per:+$('pP').value||5000};save();toast('Na-save');render()}
+  else if(b.id==='sSave'){D.set.name=$('sN').value||'TJ Lending';D.set.gcash=$('sG').value.trim();D.set.rate=+$('sR').value||0;D.set.basis=$('sB').value;D.set.freq=$('sF').value;D.set.kname=$('sK').value.trim()||'Kolektor';D.set.atm=$('sA').value==='1';D.set.tiers=D.set.tiers.map((x,i)=>({max:+$('tM'+i).value||x.max,rate:+$('tR'+i).value||x.rate,flat:+$('tF'+i).value||flatOf(x)}));D.set.mrate=D.set.tiers[0].rate;D.set.rate=D.set.tiers[0].flat;D.set.lostDays=+$('sLD').value||3;D.set.push=$('sPu').value==='1';D.set.io=$('sIO').value==='1';D.set.aname=$('sAN').value.trim();D.set.pin=$('sPin').value.replace(/\D/g,'');D.set.prot={on:$('pOn').value==='1',fee:+$('pF').value||0,per:+$('pP').value||5000};save();toast('Na-save');render()}
   else if(b.id==='sReset'){if(b.dataset.c){D={set:D.set,people:[],loans:[],pays:[],coll:[],rems:[],claims:[],visits:[]};save();render();toast('Nabura na')}else{b.dataset.c=1;b.textContent='Pindutin ulit para burahin'}}
   else if(b.id==='notif'){const d=dueList().filter(x=>x.od||x.today),msg=d.length+' hulog ang due o lagpas na. Hal. '+d[0].m.name+' '+peso(d[0].s.amt);
     try{if('Notification' in window){Notification.requestPermission().then(p=>{if(p==='granted')new Notification(D.set.name,{body:msg});else toast(msg)}).catch(()=>toast(msg))}else toast(msg)}catch(_){toast(msg)}}
